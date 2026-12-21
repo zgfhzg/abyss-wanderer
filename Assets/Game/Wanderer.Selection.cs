@@ -1,0 +1,96 @@
+using UnityEngine;
+using System.Runtime.InteropServices;
+using UnityEngine.Scripting;
+
+namespace Abyss {
+public partial class Wanderer {
+    [System.Serializable] class Choice { public string name; public bool silver; }
+    bool choosing;
+    Choice draft;
+    Font korean;
+    Texture2D portraits;
+    int details=-1;
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern void AbyssSelect(string url,string current);
+#endif
+    void OpenSelection() {
+        choosing=true;
+        details=-1;
+        draft=new Choice {name=p.name,silver=p.silver};
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebGLInput.captureAllKeyboardInput=false;
+        var url=Application.streamingAssetsPath+"/Selection/index.html"+
+            $"?game=1&hp={run.Max}&atk={run.Power}&def={run.Defense}&crit={run.Crit}&speed={run.Speed:0.##}&level={p.level}&silver={(p.silver?1:0)}"+(created?"&edit=1":"");
+        AbyssSelect(url,p.name);
+#else
+        if(!portraits) {
+            portraits=new Texture2D(2,2);
+            portraits.LoadImage(System.IO.File.ReadAllBytes(System.IO.Path.Combine(Application.streamingAssetsPath,"Selection/wanderers.png")),true);
+        }
+#endif
+    }
+    [Preserve]
+    public void ConfirmSelection(string json) {
+        if(!choosing || run.stage!=Stage.Village)return;
+        var selected=JsonUtility.FromJson<Choice>(json);
+        if(selected==null || string.IsNullOrWhiteSpace(selected.name) || selected.name.Length>12) {
+            OpenSelection();return;
+        }
+        p.name=selected.name.Trim();
+        p.silver=selected.silver;
+        created=true;
+        choosing=false;
+        Save();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebGLInput.captureAllKeyboardInput=true;
+#else
+        if(portraits)Destroy(portraits);
+        GUI.FocusControl(null);
+#endif
+    }
+    void DrawSelection() {
+        Panel(0,0,1280,720);
+#if !UNITY_WEBGL || UNITY_EDITOR
+        GUI.skin.label.alignment=TextAnchor.MiddleCenter;
+        GUI.skin.button.fontSize=21;GUI.skin.textField.fontSize=24;
+        var gold=new Color(1,.82f,.56f);
+        var muted=new Color(.68f,.71f,.78f);
+        void Text(float x,float y,float w,string value,int size,Color color) {
+            GUI.contentColor=color;GUI.skin.label.fontSize=size;
+            Label(x,y,w,value);
+            GUI.contentColor=Color.white;
+        }
+        for(int i=0;i<2;i++) {
+            float x=40+330*i;
+            bool selected=draft.silver==(i==1);
+            GUI.color=selected?gold:new Color(.27f,.29f,.34f);
+            GUI.DrawTexture(new Rect(x,86,310,548),Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            Panel(x+3,89,304,542);
+            GUI.DrawTextureWithTexCoords(new Rect(x+5,91,300,400),portraits,new Rect(.5f*i,0,.5f,1));
+            Text(x,507,310,i==0?"남성 방랑자":"여성 방랑자",27,Color.white);
+            Text(x,562,310,selected?"선택됨":"선택하기",21,selected?gold:muted);
+            if(GUI.Button(new Rect(x+14,425,52,52),"i"))details=details==i?-1:i;
+            if(GUI.Button(new Rect(x,86,310,548),GUIContent.none,GUIStyle.none)) {
+                draft.silver=i==1;details=-1;
+            }
+        }
+        Text(715,102,510,"심연의 방랑자",44,gold);
+        Text(715,166,510,"당신의 방랑자를 선택하세요.",23,muted);
+        Text(715,226,510,"캐릭터 이름  ·  최대 12자",21,Color.white);
+        draft.name=GUI.TextField(new Rect(755,279,430,52),draft.name,12);
+        for(int i=0;i<3;i++) {
+            float x=748+150*i;
+            Text(x,371,144,i==0?"체력":i==1?"공격력":"방어력",20,muted);
+            Text(x,412,144,(i==0?run.Max:i==1?run.Power:run.Defense).ToString(),30,gold);
+        }
+        Text(715,455,510,$"치명타 {run.Crit}%    이동 속도 {run.Speed:0.##}    레벨 {p.level}",18,muted);
+        GUI.enabled=!string.IsNullOrWhiteSpace(draft.name);
+        GUI.backgroundColor=gold;
+        if(Button(754,511,432,created?"변경 사항 저장":"여정 시작"))ConfirmSelection(JsonUtility.ToJson(draft));
+        GUI.enabled=true;GUI.backgroundColor=Color.white;
+        if(details>=0)Text(60,644,1160,(details==0?"짙은 갈색 머리와 낡은 은빛 견갑":"묶은 은발과 날렵한 은빛 경갑")+"  ·  두 방랑자의 전투 성능은 같습니다.",21,gold);
+#endif
+    }
+}
+}

@@ -8,58 +8,74 @@ using Abyss;
 public static class Forge {
     const string Root="Assets/Generated/";
     const string ScenePath=Root+"Dungeon.unity";
-    static Material[] paints;
-    static GameObject model;
-    static void Part(string name,int paint,float x,float y,float z,float w,float h,float d,float angle=0) {
-        var a=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Object.DestroyImmediate(a.GetComponent<Collider>());
-        a.name=name;
-        a.transform.SetParent(model.transform,false);
-        a.transform.localPosition=new Vector3(x,y,z);
-        a.transform.localScale=new Vector3(w,h,d);
-        a.transform.localRotation=Quaternion.Euler(0,0,angle);
-        a.GetComponent<Renderer>().sharedMaterial=paints[paint];
+    static Material surface;
+    static Material Shared(string name) {
+        string path=Root+name+".mat";
+        var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+        if(mat)return mat;
+        var shader=Shader.Find("Abyss/"+name);
+        if(!shader || ShaderUtil.ShaderHasError(shader))throw new System.Exception("Check shader "+name);
+        mat=new Material(shader);
+        AssetDatabase.CreateAsset(mat,path);
+        return mat;
+    }
+    static Texture2D Grain() {
+        string path=Root+"Grain.asset";
+        var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if(tex)return tex;
+        tex=new Texture2D(256,256,TextureFormat.RGBA32,true,true);
+        var rng=new System.Random(65);
+        for(int y=0;y<256;y++)for(int x=0;x<256;x++) {
+            float g=.5f+.42f*((float)rng.NextDouble()-.5f)+.54f*(Mathf.PerlinNoise(x*.058f,y*.058f)-.5f);
+            tex.SetPixel(x,y,new Color(g,g,g));
+        }
+        tex.Apply(true);
+        AssetDatabase.CreateAsset(tex,path);
+        return tex;
     }
     static GameObject Make(int id) {
-        model=new GameObject(new[]{"Ash","Frost","Slime","Goblin","Archer","Warden","Keeper","Valkan","Elia","Kyle","Cell"}[id]);
-        if(id==10) {
-            Part("flagstone",0,0,-.14f,0,1.97f,.25f,1.97f);
-        } else if(id==2) {
-            Part("ooze",5,0,.35f,0,1,.7f,.92f);
-            Part("crest",5,0,.76f,0,.65f,.2f,.62f);
-            Part("eyes",6,0,.48f,.47f,.55f,.1f,.05f);
-        } else {
-            int armor=id==3?4:id==8?3:id==5||id==6?0:1;
-            for(int s=-1;s<=1;s+=2) {
-                Part("boot",0,.16f*s,.28f,0,.23f,.56f,.31f);
-                Part("arm",s==1 && id==8?7:s==1 && id==7?9:armor,.39f*s,.9f,0,.18f,.56f,.26f,10*s);
-                Part("pauldron",armor,.37f*s,1.16f,0,.32f,.22f,.44f,12*s);
-                if(id==6||id==3)Part("horn",9,.32f*s,1.77f,0,.13f,.57f,.14f,-30*s);
+        string name=new[]{"Ash","Frost","Slime","Goblin","Archer","Warden","Keeper","Valkan","Elia","Kyle","Vault"}[id];
+        var root=new GameObject(name);
+        try {
+            string file=System.IO.Path.Combine(Application.dataPath,"../Art",name+".meshbin");
+            using(var reader=new System.IO.BinaryReader(System.IO.File.OpenRead(file))) {
+                int count=reader.ReadInt32();
+                for(int j=0;j<count;j++) {
+                    string label=System.Text.Encoding.ASCII.GetString(reader.ReadBytes(16)).TrimEnd('\0');
+                    Vector3 ReadPoint()=>new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                    var pivot=ReadPoint();
+                    int n=reader.ReadInt32(),faces=reader.ReadInt32();
+                    var points=new Vector3[n];
+                    var colors=new Color32[n];
+                    var indices=new int[faces*3];
+                    for(int i=0;i<n;i++) {
+                        points[i]=ReadPoint()-pivot;
+                        colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
+                    }
+                    for(int i=0;i<indices.Length;i++)indices[i]=reader.ReadUInt16();
+                    string path=Root+name+label+".asset";
+                    var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                    if(!mesh) {
+                        mesh=new Mesh();
+                        AssetDatabase.CreateAsset(mesh,path);
+                    }
+                    mesh.Clear();
+                    mesh.vertices=points;mesh.colors32=colors;mesh.triangles=indices;
+                    mesh.RecalculateNormals();mesh.RecalculateBounds();
+                    EditorUtility.SetDirty(mesh);
+                    var node=new GameObject(label);
+                    node.transform.SetParent(root.transform,false);
+                    node.transform.localPosition=pivot;
+                    node.AddComponent<MeshFilter>().sharedMesh=mesh;
+                    node.AddComponent<MeshRenderer>().sharedMaterial=surface;
+                }
             }
-            Part("mail",armor,0,.87f,0,.57f,.72f,.39f);
-            Part("cloak",id<2?3:4,0,.72f,-.26f,.75f,1.04f,.12f);
-            Part("head",id==3?5:id==4?2:id==6?0:8,0,1.5f,0,.47f,.49f,.45f);
-            Part("brow",id==0||id==7?4:id==1?2:0,0,1.76f,0,.54f,.19f,.51f);
-            if(id==1)Part("braid",2,0,1.37f,-.28f,.32f,.7f,.19f);
-            Part("visor",id>=3&&id<=6?6:0,0,1.53f,.23f,.37f,.06f,.03f);
-            Part("brand",id==9?9:7,0,1,.21f,.18f,.18f,.05f,45);
-            if(id==7||id==9)Part("scar",4,-.1f,1.52f,.26f,id==7?.14f:.04f,.32f,.02f,24);
-            if(id==8)Part("lantern",9,.46f,.5f,.2f,.26f,.35f,.27f);
-            else if(id==4) {
-                for(int s=-1;s<=1;s+=2)Part("bow",9,.5f,.92f+s*.29f,.3f,.08f,.67f,.09f,s*24);
-            } else {
-                Part("blade",2,.53f,1.16f,.31f,.13f,1.24f,.09f,-13);
-                Part("hilt",9,.43f,.79f,.31f,.44f,.09f,.13f);
-            }
-            if(id==5||id==6)model.transform.localScale=Vector3.one*(id==5?1.3f:1.65f);
-        }
-        var prefab=PrefabUtility.SaveAsPrefabAsset(model,Root+model.name+".prefab");
-        Object.DestroyImmediate(model);
-        return prefab;
+            return PrefabUtility.SaveAsPrefabAsset(root,Root+name+".prefab");
+        } finally { Object.DestroyImmediate(root); }
     }
     [MenuItem("Abyss/Generate prototype")]
     public static void Generate() {
-        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+        if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
         if(!AssetDatabase.IsValidFolder("Assets/Generated"))AssetDatabase.CreateFolder("Assets","Generated");
         var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(Root+"Pipeline.asset");
         if(!pipeline) {
@@ -82,23 +98,13 @@ public static class Forge {
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         RenderSettings.ambientMode=AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.47f,.5f,.65f);
-        string[] hex={"303344","AEBFD2","EAF8FF","233978","803D27","78CD92","FF4735","42F5ED","E4AC80","FFB658"};
-        paints=new Material[hex.Length];
-        for(int i=0;i<hex.Length;i++) {
-            string path=Root+"Tint"+i+".mat";
-            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
-            if(!mat) {
-                mat=new Material(Shader.Find(i==6||i==7||i==9?"Universal Render Pipeline/Unlit":"Universal Render Pipeline/Simple Lit"));
-                ColorUtility.TryParseHtmlString("#"+hex[i],out var color);
-                mat.SetColor("_BaseColor",color);
-                AssetDatabase.CreateAsset(mat,path);
-            }
-            paints[i]=mat;
-        }
+        surface=Shared("Relic");
+        surface.SetTexture("_Grain",Grain());
+        EditorUtility.SetDirty(surface);
         var game=new GameObject("Abyss").AddComponent<Wanderer>();
         game.models=new GameObject[11];
         for(int i=0;i<11;i++)game.models[i]=Make(i);
-        game.palette=paints;
+        game.trace=Shared("Trace");
         var cam=new GameObject("Quarter view").AddComponent<Camera>();
         cam.tag="MainCamera";
         cam.orthographic=true;
@@ -108,8 +114,9 @@ public static class Forge {
         cam.transform.position=-cam.transform.forward*32;
         var sun=new GameObject("Moon").AddComponent<Light>();
         sun.type=LightType.Directional;
-        sun.transform.rotation=Quaternion.Euler(48,-32,0);
-        sun.intensity=1.45f;
+        sun.transform.rotation=Quaternion.Euler(48,32,0);
+        sun.color=new Color(1,.91f,.82f);
+        sun.intensity=1.32f;
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets();

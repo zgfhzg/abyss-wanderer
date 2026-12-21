@@ -12,7 +12,7 @@ public static class Controls {
         if(Input.touchCount==0) {
             v=new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
                           (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
-            c.attack=Input.GetMouseButtonDown(0);
+            c.attack=Input.GetMouseButton(0);
             c.parry=Input.GetMouseButtonDown(1);
             c.dodge=Input.GetKeyDown(KeyCode.Space);
             c.spin=Input.GetKeyDown(KeyCode.Q);
@@ -27,7 +27,7 @@ public static class Controls {
                 thumb=Vector2.ClampMagnitude(pt-Stick,90);
                 v=new Vector2(thumb.x,-thumb.y)/90;
             }
-            if(touch.phase!=TouchPhase.Began)continue;
+            if(touch.phase!=TouchPhase.Began && Vector2.Distance(pt,Keys[0])>76)continue;
             for(int j=0;j<5;j++) {
                 var d=pt-Keys[j];
                 if(Mathf.Max(Mathf.Abs(d.x),Mathf.Abs(d.y))>(j==0?76:62))continue;

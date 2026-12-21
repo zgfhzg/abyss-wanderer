@@ -1,6 +1,6 @@
 """Offline project and tuning checks. Does not execute C#."""
 from pathlib import Path
-import json, math, re, unittest
+import json, math, re, unittest, struct
 root=Path(__file__).resolve().parents[1]
 def read(path): return (root/path).read_text()
 b=json.loads(read('Assets/Resources/Balance.json'))
@@ -42,7 +42,30 @@ class Contract(unittest.TestCase):
         self.assertGreater(min(b['warning']),b['guard'])
     def test_assets(self):
         src=read('Assets/Editor/Forge.cs')
-        self.assertEqual(len(re.findall(r'"[A-F0-9]{6}"',src)),10)
-        self.assertEqual(src.split('new GameObject(new[]{')[1].split('}')[0].count('"'),22)
+        names=re.findall(r'"(\w+)"',src.split('string name=new[]{')[1].split('}')[0])
+        self.assertEqual(len(names),11)
+        self.assertNotIn("PrimitiveType.Cube",src)
         self.assertIn('Resources.Load<TextAsset>("Balance")',read('Assets/Game/Wanderer.cs'))
+        for name in names:
+            with self.subTest(name=name), (root/'Art'/(name+'.meshbin')).open('rb') as f:
+                def unpack(fmt):
+                    return struct.unpack('<'+fmt,f.read(struct.calcsize('<'+fmt)))
+                parts=unpack('I')[0]
+                self.assertEqual(parts,1 if name in ('Vault','Slime') else 4 if name in ('Ash','Frost') else 3)
+                total=0
+                for part in range(parts):
+                    label,x,y,z,n,t=unpack('16s3fII')
+                    self.assertLess(n,65536)
+                    self.assertEqual(label.rstrip(b'\0'),([b'Body',b'Blade',b'Weapon',b'Brand'] if parts==4 else [b'Body',b'Blade',b'Brand'])[part] if name!='Vault' else b'Vault')
+                    verts=[unpack('3f4B') for i in range(n)]
+                    self.assertTrue(all(math.isfinite(q) for v in verts for q in v[:3]))
+                    if name in ('Ash','Frost') and part==0:
+                        height=max(v[1] for v in verts)-min(v[1] for v in verts)
+                        self.assertTrue(6<=height/.29<=7)
+                    for a,b,c in struct.iter_unpack('<3H',f.read(t*6)):
+                        self.assertLess(max(a,b,c),n)
+                        self.assertEqual(len({a,b,c}),3)
+                    total+=t
+                self.assertEqual(f.read(),b'')
+                self.assertLess(total,40000 if name=='Vault' else 11000)
 if __name__=='__main__': unittest.main()
