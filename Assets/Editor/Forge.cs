@@ -38,9 +38,10 @@ public static class Forge {
         var settings=AssetImporter.GetAtPath(path) as TextureImporter;
         if(!settings)throw new System.Exception("Missing texture "+path);
         // The custom shader explicitly converts the final colour from sRGB.
-        if(settings.sRGBTexture || settings.maxTextureSize!=1024 || !settings.mipmapEnabled ||
+        int size=name=="FrostFace"?512:1024;
+        if(settings.sRGBTexture || settings.maxTextureSize!=size || !settings.mipmapEnabled ||
            settings.wrapMode!=TextureWrapMode.Repeat || settings.isReadable) {
-            settings.sRGBTexture=false;settings.maxTextureSize=1024;
+            settings.sRGBTexture=false;settings.maxTextureSize=size;
             settings.mipmapEnabled=true;settings.wrapMode=TextureWrapMode.Repeat;
             settings.isReadable=false;settings.SaveAndReimport();
         }
@@ -86,6 +87,7 @@ public static class Forge {
                 }
                 if(reader.BaseStream.Position!=reader.BaseStream.Length)throw new System.IO.InvalidDataException(name);
             }
+            if(id<2) { CheckHero(root); SkinImport.Bake(root,surface); }
             if(id==10)VaultArt.Dress(root.transform);
             return PrefabUtility.SaveAsPrefabAsset(root,Root+name+".prefab");
         } finally { Object.DestroyImmediate(root); }
@@ -143,13 +145,14 @@ public static class Forge {
         surface=Shared("Relic");
         surface.SetTexture("_Order",order);
         surface.SetTexture("_Faces",Atlas("WandererFaces"));
+        surface.SetTexture("_FrostFace",Atlas("FrostFace"));
         VaultArt.SetStoneMaps(surface);
         surface.SetTexture("_Grain",Grain());
         EditorUtility.SetDirty(surface);
         var game=new GameObject("Abyss").AddComponent<Wanderer>();
         game.models=new GameObject[11];
         for(int i=0;i<11;i++)game.models[i]=Make(i);
-        for(int i=0;i<2;i++)CheckHero(game.models[i]);
+        for(int i=0;i<2;i++)SkinImport.Check(game.models[i]);
         game.trace=Shared("Trace");
         var cam=new GameObject("Quarter view").AddComponent<Camera>();
         cam.tag="MainCamera";

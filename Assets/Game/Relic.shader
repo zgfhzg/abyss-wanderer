@@ -2,6 +2,7 @@ Shader "Abyss/Relic" {
  Properties {
    _Grain("Grain",2D)="gray" {}
    _Order("Knight",2D)="white" {}
+   _FrostFace("Frost portrait",2D)="white" {}
    _Faces("Wanderer faces",2D)="white" {}
    _Stone("Floor",2D)="gray" {}
    _StoneNormal("Floor normal",2D)="bump" {}
@@ -27,6 +28,7 @@ Shader "Abyss/Relic" {
  SAMPLER(sampler_Grain);
  TEXTURE2D(_Order);
  SAMPLER(sampler_Order);
+ TEXTURE2D(_FrostFace);
  TEXTURE2D(_Faces);
  SAMPLER(sampler_Faces);
  TEXTURE2D(_Stone);
@@ -102,7 +104,11 @@ Shader "Abyss/Relic" {
     half3 pigment=i.color.rgb;
     half wet=0, ao=1;
     if(abs(tag-12)<.5) {
-        pigment=SAMPLE_TEXTURE2D(_Faces,sampler_Faces,i.atlas).rgb;
+        // The right UV half selects Frost. Both faces share one texture sampler.
+        if(i.atlas.x>.5)
+            pigment=SAMPLE_TEXTURE2D(_FrostFace,sampler_Faces,float2(i.atlas.x*2-1,i.atlas.y)).rgb;
+        else
+            pigment=SAMPLE_TEXTURE2D(_Faces,sampler_Faces,i.atlas).rgb;
     } else if(abs(tag-64)<.5) {
         float2 tile=i.world.xz*.39;
         half3 rock=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,tile).rgb;
@@ -150,8 +156,14 @@ Shader "Abyss/Relic" {
     col+=wet*(i.glow*.16+half3(.05,.07,.105)*sky);
     col=lerp(col,i.color.rgb*1.65+half3(.07,.04,.11),emit);
     if(abs(tag-96)<.5) {
-        half breath=.58+.30*sin(2.1*_Time.y+atan2(i.world.z,i.world.x)*2);
-        col=lerp(half3(.21,.10,.33),half3(.89,.42,1.39),breath);
+        // The floor seal catches the passing sword light, not a permanent neon ring.
+        half pulse=.5+.5*sin(1.48*_Time.y+atan2(i.world.z,i.world.x)*2);
+        half energy=saturate((i.glow.b-i.glow.g)*.75+_VaultScale.w*.3);
+        col=lerp(half3(.26,.21,.29),half3(.53,.37,.68),.22*pulse+energy);
+    }
+    if(abs(tag-12)<.5) {
+        // Camera-side fill keeps the face readable against the fire bowls.
+        col+=pigment*half3(.20,.14,.105)*saturate(dot(v,n));
     }
     #ifndef UNITY_COLORSPACE_GAMMA
     col=SRGBToLinear(max(col,0));

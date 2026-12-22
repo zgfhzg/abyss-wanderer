@@ -40,6 +40,37 @@ class Contract(unittest.TestCase):
         self.assertEqual([b[k] for k in ['charges','recharge','iframe','guard','guardCd']],[2,3,.3,.2,3])
         self.assertLess(b['interval'],b['chain'])
         self.assertGreater(min(b['warning']),b['guard'])
+    def test_skin_companions(self):
+        for name in ('Ash','Frost'):
+            with self.subTest(name=name), (root/'Art'/(name+'.skinbin')).open('rb') as skin, (root/'Art'/(name+'.meshbin')).open('rb') as mesh:
+                def get(f,fmt):
+                    return struct.unpack('<'+fmt,f.read(struct.calcsize('<'+fmt)))
+                magic,n,count=get(skin,'4sII')
+                self.assertEqual((magic,n,count),(b'AW01',17 if name=='Ash' else 18,6))
+                names=[]
+                for j in range(n):
+                    label,parent,*xyz=get(skin,'16si3f')
+                    names.append(label.rstrip(b'\0').decode())
+                    self.assertTrue(-1<=parent<j and all(map(math.isfinite,xyz)))
+                self.assertEqual(names[-6:],[x+side for side in 'RL' for x in ('Thigh','Shin','Foot')])
+                for clip in ('Idle','Run','Parry','Slash','Return','Cleave'):
+                    label,frames=get(skin,'16sI')
+                    self.assertEqual(label.rstrip(b'\0').decode(),clip)
+                    self.assertTrue(2<=frames<=128)
+                    for _ in range(frames*n):
+                        q=get(skin,'4f')
+                        self.assertAlmostEqual(sum(x*x for x in q),1,places=5)
+                mixed=0
+                for _ in range(get(mesh,'I')[0]):
+                    label,x,y,z,vertices,triangles=get(mesh,'16s3fII')
+                    self.assertEqual(get(skin,'16sI'),(label,vertices))
+                    for _ in range(vertices):
+                        a,b,w=get(skin,'BBH')
+                        self.assertTrue(a<n and b<n and w>=32768)
+                        mixed+=w<65535
+                    mesh.seek(vertices*24+triangles*6,1)
+                self.assertGreater(mixed,300)
+                self.assertEqual(skin.read(),b'')
     def test_assets(self):
         src=read('Assets/Editor/Forge.cs')
         names=re.findall(r'"(\w+)"',src.split('string name=new[]{')[1].split('}')[0])
@@ -69,6 +100,15 @@ class Contract(unittest.TestCase):
                             self.assertGreater(max(v[2] for v in portrait),.14)
                             atlas_half=0 if name=='Ash' else .5
                             self.assertTrue(all(atlas_half<v[7]<atlas_half+.5 for v in portrait))
+                            if name=='Frost':
+                                # Catch accidental re-use of the original jaw or shoulder plates.
+                                jaw=[abs(v[0]) for v in portrait if v[1]<1.63]
+                                self.assertTrue(.05<max(jaw)<.07)
+                                self.assertTrue((root/'Assets/Game/FrostFace.png').is_file())
+                                self.assertIn('SetTexture("_FrostFace",Atlas("FrostFace"))',src)
+                                self.assertIn('SAMPLE_TEXTURE2D(_FrostFace',read('Assets/Game/Relic.shader'))
+                        if name=='Frost' and part in (1,3):
+                            self.assertTrue(.30<max(abs(v[0]) for v in verts if v[1]>1.32)<.35)
                         for v in verts:
                             if v[6] in (12,32,48,160):
                                 self.assertTrue(0<v[7]<1 and 0<v[8]<1)

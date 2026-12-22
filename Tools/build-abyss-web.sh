@@ -11,6 +11,9 @@ if [ ! -d "$editor_bin/../PlaybackEngines/WebGLSupport" ] &&
   exit 1
 fi
 [ -f "$root/Assets/Editor/Forge.cs" ] && [ -f "$root/Art/Ash.meshbin" ] || { echo "Select the project containing Art and Assets."; exit 1; }
+for hero in Ash Frost; do
+  test -s "$root/Art/$hero.skinbin" || { echo "Missing Art/$hero.skinbin"; exit 1; }
+done
 tmp="$(mktemp -d /tmp/abyss-web.XXXXXXXX)"
 echo "Build directory: $tmp"
 mkdir "$tmp/project"
@@ -34,7 +37,7 @@ public static class AbyssCloudBuild {
         RunChecks.Test();
         Forge.Generate();
         PlayerSettings.productName = "Abyss Wanderer";
-        PlayerSettings.bundleVersion = "0.5.1";
+        PlayerSettings.bundleVersion = "0.5.3";
         PlayerSettings.WebGL.decompressionFallback = false;
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         var report = BuildPipeline.BuildPlayer(
@@ -55,6 +58,6 @@ mkdir -p Licenses
 cp "$root/Docs/GraphicsDemo.md" Licenses/AssetCredits.md
 cp "$root/Models/FaceReference/LICENSE" Licenses/MediaPipe-Apache-2.0.txt
 cp "$root/Assets/Resources/NanumGothic-OFL.txt" Licenses/NanumGothic-OFL.txt
-zip -qr "$tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip" .
-unzip -tq "$tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip"
-echo "ZIP: $tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip"
+zip -qr "$tmp/Abyss-Wanderer-v0.5.3-WebGL.zip" .
+unzip -tq "$tmp/Abyss-Wanderer-v0.5.3-WebGL.zip"
+echo "ZIP: $tmp/Abyss-Wanderer-v0.5.3-WebGL.zip"

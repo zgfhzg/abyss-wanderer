@@ -5,3 +5,5 @@ UserSettings/
 obj/
 Builds/
 Tests/bin/
+
+__pycache__/

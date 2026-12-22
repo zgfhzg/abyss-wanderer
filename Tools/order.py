@@ -42,8 +42,20 @@ def update_heads():
  from wanderer_heads import replace_heads
  replace_heads(root/'Assets/StreamingAssets/Selection/wanderers.png')
 
-if 'heads' in sys.argv:
+def frost():
+ sys.path.insert(0,str(root/'Tools'))
+ from frost import rebuild
+ rebuild(root)
+
+if 'frost' in sys.argv:
+ frost()
+ names=['Frost']
+ export()
+ bpy.context.preferences.filepaths.save_version=0
+ bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
+elif 'heads' in sys.argv:
  update_heads()
+ frost()
  export()
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
@@ -279,6 +291,7 @@ else:
    group.add(list(range(len(obj.data.vertices))),1,'REPLACE')
    mod=obj.modifiers.new('Rigid '+label,'ARMATURE');mod.object=arm
  update_heads()
+ frost()
  export()
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)

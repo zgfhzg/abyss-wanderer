@@ -6,7 +6,19 @@ namespace Abyss {
 public partial class Wanderer {
     [System.Serializable] class Choice { public string name; public bool silver; }
     bool choosing,inspecting,closeUp;
-    float yaw;
+    float yaw,poseStart;
+    int previewPose;
+    bool quarterView;
+    static readonly string[] poseNames={"대기","달리기","패링","3연타"};
+
+    // Preview advances only the renderer, never Run or the saved profile.
+    void PreviewPose(WandererSkin skin) {
+        float elapsed=Time.unscaledTime-poseStart;
+        float cycle=Mathf.Repeat(elapsed,2.6f);
+        int attack=Mathf.Min(2,(int)(cycle/.64f));
+        float time=previewPose==3 ? Mathf.Clamp01((cycle-attack*.64f)/.58f) : 1;
+        skin.Pose(Mathf.Repeat(elapsed*13,2*Mathf.PI),previewPose==1?1:0,time,attack+1,previewPose==2);
+    }
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern void AbyssResume();
 #endif
@@ -14,14 +26,15 @@ public partial class Wanderer {
     public void PreviewSelection(string silver) {
         if(!choosing || run.stage!=Stage.Village)return;
         draft.silver=silver=="1";
+        quarterView=false;previewPose=0;poseStart=Time.unscaledTime;
         yaw=-14;motion=0;inspecting=true;closeUp=false;
         clearPreviewFocus=true;
     }
     bool clearPreviewFocus;
     void RenderPreview() {
-        cam.transform.rotation=Quaternion.Euler(6,45,0);
-        cam.orthographicSize=(closeUp ? .56f:1.23f)*Mathf.Max(1,1.56f/cam.aspect);
-        cam.transform.position=Vector3.up*(closeUp?1.456f:.96f)-cam.transform.forward*32;
+        cam.transform.rotation=Quaternion.Euler(quarterView?39:6,45,0);
+        cam.orthographicSize=(quarterView?4.8f:closeUp ? .56f:previewPose==3?1.95f:1.31f)*Mathf.Max(1,1.56f/cam.aspect);
+        cam.transform.position=Vector3.up*(quarterView ? .48f:closeUp?1.456f:previewPose==3?1.31f:.96f)-cam.transform.forward*32;
         Shader.SetGlobalVector("_VaultScale",new Vector4(room.localScale.x,room.localScale.z,0,0));
         art.Draw(run,0);
         for(int i=1;i<live.Length;i++)if(live[i])live[i].SetActive(false);
@@ -43,7 +56,19 @@ public partial class Wanderer {
         }
         if(Button(44,322,114,"좌 30°"))yaw-=30;
         if(Button(1122,322,114,"우 30°"))yaw+=30;
-        if(Button(985,616,268,closeUp?"전신 보기":"얼굴과 갑옷 보기"))closeUp=!closeUp;
+        if(Button(985,616,268,closeUp?"전신 보기":"얼굴과 갑옷 보기")) {
+            quarterView=false;closeUp=!closeUp;
+        }
+        if(Button(985,535,268,quarterView?"모델 시점":"전투 시점")) {
+            quarterView=!quarterView;closeUp=false;
+        }
+        for(int i=0;i<poseNames.Length;i++) {
+            GUI.contentColor=i==previewPose?brass:Color.white;
+            if(Button(335+i*154,616,145,poseNames[i])) {
+                previewPose=i;poseStart=Time.unscaledTime;
+            }
+        }
+        GUI.contentColor=Color.white;
         if(Button(24,616,268,"정면 보기"))yaw=0;
     }
     Choice draft;

@@ -59,70 +59,29 @@ public partial class Wanderer:MonoBehaviour {
     }
     static Vector3 World(V v) => new Vector3(v.X,0,v.Y);
     // Cached once per prefab. Only presentation transforms move, never the simulation.
-    sealed class Gait {
-        readonly Transform right,left,kneeR,kneeL,free,body;
-        public Gait(Transform root) {
-            right=root.Find("ThighR");left=root.Find("ThighL");
-            kneeR=root.Find("ShinR");kneeL=root.Find("ShinL");
-            kneeR.SetParent(right,true);kneeL.SetParent(left,true);
-            free=root.Find("Brand");body=root.Find("Body");
-            free.SetParent(body,true);
-            root.Find("Blade").SetParent(body,true);
-        }
-        public void Pose(float phase,float amount,Transform sword,float cutTime,bool guard,bool fighting) {
-            float stride=Mathf.Sin(phase)*amount;
-            float lift=Mathf.Cos(phase)*amount;
-            right.localRotation=Quaternion.Euler(-29*stride-8*amount,0,0);
-            left.localRotation=Quaternion.Euler(29*stride-8*amount,0,0);
-            kneeR.localRotation=Quaternion.Euler(43*Mathf.Max(0,lift),0,0);
-            kneeL.localRotation=Quaternion.Euler(43*Mathf.Max(0,-lift),0,0);
-            float breath=Mathf.Sin(Time.time*2.3f);
-            body.localPosition=Vector3.up*(.006f*breath+.019f*Mathf.Abs(stride));
-            bool cutting=cutTime<1;
-            float swing=cutting ? Mathf.Sin(cutTime*Mathf.PI) : 0;
-            float twist=cutting ? Mathf.Lerp(-36,38,cutTime)*swing : 0;
-            body.localRotation=Quaternion.Euler(0,twist+(fighting?-9:0)+4*stride,0);
-            free.localRotation=Quaternion.Euler(-19*stride+breath+31*swing,-13*swing,-6-12*swing);
-            if(!cutting)sword.localRotation=guard?Quaternion.Euler(-78,-42,8):
-                Quaternion.Euler(13*stride-2+breath-(fighting?16:0),fighting?19:0,6);
-        }
-    }
-    readonly Gait[] gait=new Gait[2];
+    readonly WandererSkin[] skins=new WandererSkin[2];
     float phase,motion;
     void Show(int slot,int id,V at,V facing,float tilt=0,Enemy enemy=null) {
         if(!pool[slot,id]) {
             pool[slot,id]=Instantiate(models[id]);
             var root=pool[slot,id].transform;
-            arms[slot,id]=root.Find("Blade");
-            bodies[slot,id]=root.Find("Body");
-            leftArms[slot,id]=root.Find("Brand");
-            if(slot==0) {
-                gait[id]=new Gait(root);
-                blades[id]=root.Find("Weapon");
-                blades[id].SetParent(arms[slot,id],true);
-                offhands[id]=Instantiate(blades[id],root.Find("Body/Brand"),false);
-                var h=blades[id].localPosition;
-                offhands[id].localPosition=new Vector3(-h.x,h.y,h.z);
+            if(slot!=0) {
+                arms[slot,id]=root.Find("Blade");
+                bodies[slot,id]=root.Find("Body");
+                leftArms[slot,id]=root.Find("Brand");
+            } else {
+                var skin=skins[id]=root.GetComponent<WandererSkin>();
+                blades[id]=skin.weapon;
+                offhands[id]=Instantiate(skin.weapon,skin.leftGrip,false);
             }
         }
         if(slot==0) {
             blades[id].localScale=run.Weapon==1?new Vector3(2,1.05f,1.34f):run.Weapon==2?Vector3.one*.61f:Vector3.one;
             offhands[id].gameObject.SetActive(run.Weapon==2);
             offhands[id].localScale=new Vector3(-.61f,.61f,.61f);
-        }
-        var arm=arms[slot,id];
-        if(arm) {
-            float t=art.Progress;
-            bool cut=slot==0 && run.stage!=Stage.Village && t<1;
-            if(cut) {
-                float weight=Mathf.Sin(t*Mathf.PI);
-                float direction=run.combo==2?-1:1;
-                float arc=direction*Mathf.SmoothStep(-100,76,t);
-                float chop=run.combo==3?Mathf.Lerp(-100,24,t):-54;
-                arm.localRotation=Quaternion.Euler((chop-(p.silver?6:0))*weight,
-                    Mathf.Lerp(19,arc,Mathf.Sqrt(weight)),6+(p.silver?16:10)*weight);
-            } else arm.localRotation=Quaternion.identity;
-            if(slot==0)gait[id].Pose(phase,motion,arm,cut?t:1,run.stage==Stage.Fight && run.guard>0,run.stage==Stage.Fight);
+            bool fighting=run.stage==Stage.Fight;
+            if(inspecting)PreviewPose(skins[id]);
+            else skins[id].Pose(phase,motion,fighting?art.Progress:1,run.combo,fighting && run.guard>0);
         }
         art.Shadow(slot,World(at),id==6?1.64f:.93f);
         var actor=pool[slot,id];
@@ -138,6 +97,7 @@ public partial class Wanderer:MonoBehaviour {
                 float height=1+pulse-anticipation*.22f-hit*.16f;
                 actor.transform.localScale=new Vector3(2-height,height,2-height);
             } else {
+                var arm=arms[slot,id];
                 var torso=bodies[slot,id];
                 if(torso)torso.localPosition=Vector3.up*(Mathf.Abs(pulse)*.55f-anticipation*.05f);
                 if(arm)arm.localRotation=Quaternion.Euler(-16-anticipation*68+hit*26,pulse*215,-11);
@@ -146,7 +106,9 @@ public partial class Wanderer:MonoBehaviour {
             }
         }
         actor.SetActive(true);
-        actor.transform.SetPositionAndRotation(World(at),Quaternion.LookRotation(World(facing==V.Zero?V.UnitY:facing))*Quaternion.Euler(tilt,0,0));
+        float turn=slot==0 && run.stage==Stage.Fight && run.spinning ? 360*art.Progress : 0;
+        actor.transform.SetPositionAndRotation(World(at),
+            Quaternion.LookRotation(World(facing==V.Zero?V.UnitY:facing))*Quaternion.Euler(tilt,turn,0));
     }
     void Outline(int i,V center,V axis,float radius,float arc=360,bool lane=false) {
         var line=lines[i];line.enabled=true;
