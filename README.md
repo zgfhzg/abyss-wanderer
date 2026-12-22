@@ -2,6 +2,12 @@
 
 [공유 기획의 무한 던전 논의](https://chatgpt.com/share/6b293416-75f0-83ee-a613-b2d144e80705)를 기준으로 만든 Unity 6 URP 소스다. 후반에 확정한 Web 우선 2.5D 쿼터뷰와 첫 10층을 우선했다. 대화 중 한 응답은 로드되지 않았다. 기획상 재미 비중은 성장·파밍 40%, 컨트롤 30%, 빌드 조합 20%, 탐험·생존 10%다. 이 수치는 설계 우선순위다.
 
+## 그래픽 검증 데모
+
+[WebGL 데모 ZIP](Dist/Abyss-Wanderer-GraphicsDemo-WebGL.zip) · [공식 목표 이미지와 작업 인수인계](Docs/GraphicsDemo.md#그래픽-목표와-인수인계) · [기존판과 데모 비교](Docs/ArtReference/demo-comparison.png)
+
+ZIP을 풀고 `index.html`이 있는 폴더에서 `python3 -m http.server 8000 --bind 127.0.0.1`로 실행한다. [브라우저에서 데모 열기](http://127.0.0.1:8000/)
+
 ## v0.5 변경점과 확인 순서
 
 현재 WebGL 빌드는 소스 커밋 `437a704`를 Unity 6000.3.30f1로 빌드했다. 저장소 Dist에 있는 v0.3은 변경 전 비교용이다. 소스 ZIP에는 Dist가 없다.

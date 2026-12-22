@@ -516,4 +516,18 @@ for r,c in [(2.8,'a38758'),(2.91,'7f745b'),(3.1,'715a49')]:
  for i in range(64):
   a,b=tau*i/64,tau*(i+1)/64
   rod(c,(r*cos(a),.001,r*sin(a)),(r*cos(b),.001,r*sin(b)),.013,n=4)
+# Stone material ID used by the runtime PBR surface.
+vault_stone = set(stone + [iron, '111325'])
+for i, vertex_data in enumerate(verts):
+ if bytes(vertex_data[3:6]).hex() in vault_stone and vertex_data[6] in (0,128):
+  verts[i]=(*vertex_data[:6],72)
+seal_palette = {'957345', 'a38758', '7f745b', '715a49'}
+for i, v in enumerate(verts):
+ x,y,z,*_ = v
+ if bytes(v[3:6]).hex() in seal_palette and abs(y)<.08 and 1.5<(x*x+z*z)**.5<3.3:
+  verts[i]=(*v[:6],96)
+def in_gate_opening(triangle):
+ x,y,z=(sum(verts[i][axis] for i in triangle)/3 for axis in range(3))
+ return -5.08<x<-.58 and z>6.52 and y>.08
+faces=[tri for tri in faces if not in_gate_opening(tri)]
 save('Vault',1)

@@ -54,6 +54,11 @@ public partial class Run {
     public int floor,hp,coins,charges,combo,banked;
     public float dash,guard,reload,guardCd,q,e,flash,swing;
     public bool spinning;
+    // Transient presentation counters. They do not affect combat or saves.
+    public int parryImpacts { get; private set; }
+    public int weaponSwings { get; private set; }
+    public int dodges { get; private set; }
+    public V parryPoint { get; private set; }
     public int layout;
     public float reaction;
     public V detonation;
@@ -172,7 +177,7 @@ public partial class Run {
         if(c.move!=V.Zero) face=Unit(c.move);
         if(c.dodge && charges>0 && dash==0) {
             if(charges--==b.charges)reload=Recharge;
-            dash=b.iframe;direction=face;guard=0;
+            dash=b.iframe;direction=face;guard=0;dodges++;
         }
         pos=Bound(pos+(dash>0 ? direction*b.dashSpeed : c.move*Speed)*dt);
         if(dash==0) {
@@ -190,7 +195,7 @@ public partial class Run {
                 else { combo=chain>0 ? combo%3+1 : 1;chain=b.chain; }
                 delay=b.interval*(combo==3 ? 1.35f : 1)*(Weapon==1?1.48f:Weapon==2?0.68f:1)/(1+.025f*p.stats[1]);
                 bool bolt=!spin && combo==3 && Training>=20;
-                swing=.18f;
+                swing=.18f;weaponSwings++;
                 bool explode=false;
                 for(int i=foes.Count-1;i>=0;i--) {
                     Enemy m=foes[i];
@@ -271,6 +276,7 @@ public partial class Run {
         m.rest=k==4 && m.pattern==5?0.16f:m.Rage?0.4f:.85f;
         if(!hit || dash>0)return;
         if(guard>0 && m.CanParry) {
+            parryImpacts++;parryPoint=m.pos;
             m.hp-=Power*(Training>=10?3:2);m.rest=1.6f;m.flash=.18f;
             if(buffs[10]>0) {
                 for(int i=foes.Count-1;i>=0;i--) {

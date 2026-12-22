@@ -10,7 +10,7 @@ scene.cycles.use_denoising=False
 scene.cycles.max_bounces=2
 scene.world=bpy.data.worlds.new('Sky')
 scene.world.color=(.034,.053,.12)
-maps=[bpy.data.images.load(str(Path('Assets/Game/'+n+'.png').resolve())) for n in ('Order','Flagstone')]
+maps=[bpy.data.images.load(str(Path('Assets/Game/'+n+'.png').resolve())) for n in (('Order','Flagstone') if before else ('Order','Flagstone','WandererFaces'))]
 mats={}
 def model(name,p,rot=0):
  f=open(('Builds/before/' if before else 'Art/')+name+'.meshbin','rb')
@@ -40,6 +40,9 @@ def model(name,p,rot=0):
     bs.inputs['Base Color'].default_value=col
     if tag in (128,160):bs.inputs['Metallic'].default_value=.55;bs.inputs['Roughness'].default_value=.34
     if tag==255:bs.inputs['Emission Color'].default_value=col;bs.inputs['Emission Strength'].default_value=5
+    if not before and tag==12:
+     tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[2]
+     mat.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     if not before and tag in (32,48,64,80,160):
      tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[int(tag==64)]
      mix=mat.node_tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[1].default_value=col

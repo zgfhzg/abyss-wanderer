@@ -4,7 +4,12 @@ set -eu
 root="$(cd "${1:-.}" && pwd)"
 unity="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/6000.3.30f1/Unity.app/Contents/MacOS/Unity}"
 [ -x "$unity" ] || { echo "Set UNITY_EDITOR to the Unity executable."; exit 1; }
-[ -d "$(dirname "$unity")/../PlaybackEngines/WebGLSupport" ] || { echo "Add Web Build Support in Unity Hub."; exit 1; }
+editor_bin="$(dirname "$unity")"
+if [ ! -d "$editor_bin/../PlaybackEngines/WebGLSupport" ] &&
+   [ ! -d "$editor_bin/../../../PlaybackEngines/WebGLSupport" ]; then
+  echo "Add Web Build Support in Unity Hub."
+  exit 1
+fi
 [ -f "$root/Assets/Editor/Forge.cs" ] && [ -f "$root/Art/Ash.meshbin" ] || { echo "Select the project containing Art and Assets."; exit 1; }
 tmp="$(mktemp -d /tmp/abyss-web.XXXXXXXX)"
 echo "Build directory: $tmp"
@@ -28,6 +33,9 @@ public static class AbyssCloudBuild {
     public static void Run() {
         RunChecks.Test();
         Forge.Generate();
+        PlayerSettings.productName = "Abyss Wanderer";
+        PlayerSettings.bundleVersion = "0.5.1";
+        PlayerSettings.WebGL.decompressionFallback = false;
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         var report = BuildPipeline.BuildPlayer(
             new[] {"Assets/Generated/Dungeon.unity"}, "WebGL",
@@ -43,7 +51,10 @@ test -s index.html
 for ext in wasm data loader.js framework.js; do
   find Build -name "*.$ext" -size +0c | grep -q . || { echo "Missing $ext"; exit 1; }
 done
-zip -qr "$tmp/Abyss-Wanderer-v0.5-WebGL.zip" .
-unzip -tq "$tmp/Abyss-Wanderer-v0.5-WebGL.zip"
-echo "ZIP: $tmp/Abyss-Wanderer-v0.5-WebGL.zip"
-open -R "$tmp/Abyss-Wanderer-v0.5-WebGL.zip"
+mkdir -p Licenses
+cp "$root/Docs/GraphicsDemo.md" Licenses/AssetCredits.md
+cp "$root/Models/FaceReference/LICENSE" Licenses/MediaPipe-Apache-2.0.txt
+cp "$root/Assets/Resources/NanumGothic-OFL.txt" Licenses/NanumGothic-OFL.txt
+zip -qr "$tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip" .
+unzip -tq "$tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip"
+echo "ZIP: $tmp/Abyss-Wanderer-GraphicsDemo-WebGL.zip"

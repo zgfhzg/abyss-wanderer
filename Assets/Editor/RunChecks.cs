@@ -45,10 +45,10 @@ public static class RunChecks {
         foreach(int n in r.buffs)Check(n==0,"relic reset");
         r.Start();
         r.Step(new Command{dodge=true},.01f);
-        Check(r.charges==1 && r.dash>.28f,"dodge");
+        Check(r.charges==1 && r.dash>.28f && r.dodges==1,"dodge");
         Wait(r,20);
         r.Step(new Command{dodge=true},.01f);
-        Check(r.charges==0,"second dodge");
+        Check(r.charges==0 && r.dodges==2,"second dodge");
         Wait(r,162);
         Check(r.charges==1,"serial recharge");
         r.Start();
@@ -56,7 +56,7 @@ public static class RunChecks {
         enemy.pos=r.pos-V.UnitY;
         enemy.aim=V.UnitY;enemy.wind=.01f;enemy.pattern=0;
         r.Step(new Command{parry=true},.02f);
-        Check(r.hp==r.Max && r.foes.Count==1 && r.guardCd==3,"counter");
+        Check(r.hp==r.Max && r.foes.Count==1 && r.guardCd==3 && r.parryImpacts==1,"counter");
         var synergy=new Run(b,new Profile(),19);
         synergy.Start();
         synergy.buffs[5]=synergy.buffs[6]=1;
@@ -72,7 +72,7 @@ public static class RunChecks {
         var keeper=new Enemy{kind=4,hp=30,max=100,pos=duel.pos+V.UnitY,pattern=4,wind=.01f,target=duel.pos};
         duel.foes.Add(keeper);
         duel.Step(new Command{parry=true},.016f);
-        Check(duel.hp<duel.Max && keeper.hp==30,"grab cannot be parried");
+        Check(duel.hp<duel.Max && keeper.hp==30 && duel.parryImpacts==0,"grab cannot be parried");
         keeper.wind=.01f;keeper.rest=0;int wounded=duel.hp;
         duel.Step(new Command{dodge=true},.016f);
         Check(duel.hp==wounded,"roll through grab");

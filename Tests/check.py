@@ -62,9 +62,15 @@ class Contract(unittest.TestCase):
                     self.assertTrue(all(math.isfinite(q) for v in verts for q in v[:3]))
                     if parts==8:
                         heights.extend(v[1] for v in verts)
-                        if part==0:self.assertGreater(sum(v[6]==32 for v in verts),500)
+                        if part==0:
+                            self.assertGreater(sum(v[6]==32 for v in verts),500)
+                            portrait=[v for v in verts if v[6]==12]
+                            self.assertGreaterEqual(len(portrait),468)
+                            self.assertGreater(max(v[2] for v in portrait),.14)
+                            atlas_half=0 if name=='Ash' else .5
+                            self.assertTrue(all(atlas_half<v[7]<atlas_half+.5 for v in portrait))
                         for v in verts:
-                            if v[6] in (32,48,160):
+                            if v[6] in (12,32,48,160):
                                 self.assertTrue(0<v[7]<1 and 0<v[8]<1)
                             else:self.assertEqual(v[7:],(0,0))
                         self.assertEqual(any(v[6]==160 for v in verts),part in (0,1,3,5,7))
@@ -77,5 +83,5 @@ class Contract(unittest.TestCase):
                     total+=t
                 self.assertEqual(f.read(),b'')
                 if heights:self.assertTrue(6<=(max(heights)-min(heights))/.29<=7)
-                self.assertLess(total,40000 if name=='Vault' else 18000 if parts==8 else 11000)
+                self.assertLess(total,40000 if name=='Vault' else 24000 if parts==8 else 11000)
 if __name__=='__main__': unittest.main()

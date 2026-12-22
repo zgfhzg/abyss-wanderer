@@ -86,6 +86,7 @@ public static class Forge {
                 }
                 if(reader.BaseStream.Position!=reader.BaseStream.Length)throw new System.IO.InvalidDataException(name);
             }
+            if(id==10)VaultArt.Dress(root.transform);
             return PrefabUtility.SaveAsPrefabAsset(root,Root+name+".prefab");
         } finally { Object.DestroyImmediate(root); }
     }
@@ -98,14 +99,17 @@ public static class Forge {
             var colors=mesh.colors32;
             if(uv.Length!=mesh.vertexCount || colors.Length!=mesh.vertexCount)
                 throw new System.IO.InvalidDataException(part+" missing vertex channels");
-            bool mapped=false;
+            bool mapped=false,faceMapped=false;
             for(int i=0;i<colors.Length;i++) {
                 byte tag=colors[i].a;
-                if(tag!=32 && tag!=48 && tag!=160)continue;
+                if(tag!=12 && tag!=32 && tag!=48 && tag!=160)continue;
                 if(!(uv[i].x>0 && uv[i].x<1 && uv[i].y>0 && uv[i].y<1))
                     throw new System.IO.InvalidDataException(part+" invalid atlas UV");
-                mapped=true;
+                if(tag==12)faceMapped=true;
+                else mapped=true;
             }
+            if(part=="Body" && !faceMapped)
+                throw new System.IO.InvalidDataException(prefab.name+" missing face atlas UV");
             if(!mapped && (part=="Body" || part=="Blade" || part=="Brand"))
                 throw new System.IO.InvalidDataException(part+" missing armor");
         }
@@ -136,10 +140,10 @@ public static class Forge {
         RenderSettings.ambientMode=AmbientMode.Flat;
         RenderSettings.ambientLight=new Color(.47f,.5f,.65f);
         var order=Atlas("Order");
-        var stone=Atlas("Flagstone");
         surface=Shared("Relic");
         surface.SetTexture("_Order",order);
-        surface.SetTexture("_Stone",stone);
+        surface.SetTexture("_Faces",Atlas("WandererFaces"));
+        VaultArt.SetStoneMaps(surface);
         surface.SetTexture("_Grain",Grain());
         EditorUtility.SetDirty(surface);
         var game=new GameObject("Abyss").AddComponent<Wanderer>();
@@ -157,8 +161,9 @@ public static class Forge {
         var sun=new GameObject("Moon").AddComponent<Light>();
         sun.type=LightType.Directional;
         sun.transform.rotation=Quaternion.Euler(48,32,0);
-        sun.color=new Color(1,.91f,.82f);
-        sun.intensity=1.32f;
+        sun.color=new Color(.84f,.89f,1);
+        sun.intensity=1.21f;
+        VaultArt.Light(cam,sun,pipeline);
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets();

@@ -1,6 +1,7 @@
 """Blender 4.3 authoring. Build editable armor from the base body, or export hand edits.
 blender -b -t 4 -P Tools/order.py
 blender -b Models/Order.blend -P Tools/order.py -- export
+blender -b Models/Order.blend -P Tools/order.py -- heads
 """
 import bpy, struct, sys, math
 from pathlib import Path
@@ -36,7 +37,17 @@ def export():
     f.write(struct.pack('<%dH'%len(indices),*indices))
     count+=len(indices)//3
   print(name,count,'triangles')
-if 'export' in sys.argv:
+def update_heads():
+ sys.path.insert(0,str(root/'Tools'))
+ from wanderer_heads import replace_heads
+ replace_heads(root/'Assets/StreamingAssets/Selection/wanderers.png')
+
+if 'heads' in sys.argv:
+ update_heads()
+ export()
+ bpy.context.preferences.filepaths.save_version=0
+ bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
+elif 'export' in sys.argv:
  export()
 else:
  bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -267,6 +278,7 @@ else:
    group=obj.vertex_groups.new(name=label)
    group.add(list(range(len(obj.data.vertices))),1,'REPLACE')
    mod=obj.modifiers.new('Rigid '+label,'ARMATURE');mod.object=arm
+ update_heads()
  export()
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
