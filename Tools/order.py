@@ -40,22 +40,15 @@ def export():
 def update_heads():
  sys.path.insert(0,str(root/'Tools'))
  from wanderer_heads import replace_heads
- replace_heads(root/'Assets/StreamingAssets/Selection/wanderers.png')
+ replace_heads(root/'Models/FaceReference/wanderers.png')
 
-def frost():
+def sentinels():
  sys.path.insert(0,str(root/'Tools'))
- from frost import rebuild
- rebuild(root)
+ import vigil
+ vigil.build(root)
 
-if 'frost' in sys.argv:
- frost()
- names=['Frost']
- export()
- bpy.context.preferences.filepaths.save_version=0
- bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
-elif 'heads' in sys.argv:
- update_heads()
- frost()
+if any(mode in sys.argv for mode in ('vigil','heads','frost')):
+ sentinels()
  export()
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)
@@ -291,7 +284,7 @@ else:
    group.add(list(range(len(obj.data.vertices))),1,'REPLACE')
    mod=obj.modifiers.new('Rigid '+label,'ARMATURE');mod.object=arm
  update_heads()
- frost()
+ sentinels()
  export()
  bpy.context.preferences.filepaths.save_version=0
  bpy.ops.wm.save_as_mainfile(filepath=str(root/'Models/Order.blend'),compress=True)

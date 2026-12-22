@@ -2,7 +2,7 @@ Shader "Abyss/Relic" {
  Properties {
    _Grain("Grain",2D)="gray" {}
    _Order("Knight",2D)="white" {}
-   _FrostFace("Frost portrait",2D)="white" {}
+   _SilverFlow("Silver hair fibers",2D)="white" {}
    _Faces("Wanderer faces",2D)="white" {}
    _Stone("Floor",2D)="gray" {}
    _StoneNormal("Floor normal",2D)="bump" {}
@@ -28,7 +28,7 @@ Shader "Abyss/Relic" {
  SAMPLER(sampler_Grain);
  TEXTURE2D(_Order);
  SAMPLER(sampler_Order);
- TEXTURE2D(_FrostFace);
+ TEXTURE2D(_SilverFlow);
  TEXTURE2D(_Faces);
  SAMPLER(sampler_Faces);
  TEXTURE2D(_Stone);
@@ -104,11 +104,9 @@ Shader "Abyss/Relic" {
     half3 pigment=i.color.rgb;
     half wet=0, ao=1;
     if(abs(tag-12)<.5) {
-        // The right UV half selects Frost. Both faces share one texture sampler.
-        if(i.atlas.x>.5)
-            pigment=SAMPLE_TEXTURE2D(_FrostFace,sampler_Faces,float2(i.atlas.x*2-1,i.atlas.y)).rgb;
-        else
-            pigment=SAMPLE_TEXTURE2D(_Faces,sampler_Faces,i.atlas).rgb;
+        pigment=SAMPLE_TEXTURE2D(_Faces,sampler_Faces,i.atlas).rgb;
+    } else if(abs(tag-16)<.5 && i.atlas.y>0) {
+        pigment*=SAMPLE_TEXTURE2D(_SilverFlow,sampler_Faces,i.atlas).rgb;
     } else if(abs(tag-64)<.5) {
         float2 tile=i.world.xz*.39;
         half3 rock=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,tile).rgb;
@@ -134,6 +132,7 @@ Shader "Abyss/Relic" {
     }
     half emit=step(.8,i.color.a);
     half grit=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,i.uv*.76).r-.5;
+    if((abs(tag-12)<.5) || (abs(tag-16)<.5 && i.atlas.y>0))grit=0;
     half diffuse=saturate(dot(n,l)*.73+.27);
     half rim=1-saturate(dot(v,n));
     half spec=pow(saturate(dot(n,SafeNormalize(l+v))),lerp(18,58,metal));

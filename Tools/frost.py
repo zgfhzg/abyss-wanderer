@@ -1,51 +1,53 @@
-"""Frost's head sculpt, frontal projection and fitted armour. Blender 4.3+."""
+"""Paired head sculpts, frontal projection and fitted armour. Blender 4.3+."""
 from math import exp, sin, cos, pi
 from pathlib import Path
 import bpy, bmesh
 from mathutils import Vector
-from wanderer_heads import Head, OVAL, reference, interpolate, gaussian
+from wanderer_heads import Head, EYES, OVAL, reference, interpolate, gaussian
 
 def face_points(vertices):
     out=[]
     for x,y,z in vertices:
         # Raise the chin and shorten the lower face without moving the hairline.
-        w,=interpolate(y,[(-9.5,.68),(-8,.72),(-6,.76),(-3,.88),(0,1),(4,1),(9,.98)])
+        w,=interpolate(y,[(-9.5,.78),(-8,.79),(-6,.82),(-3,.88),(0,1),(4,1),(9,.98)])
         eye=gaussian(abs(x),3.2,2.1)*gaussian(y,2.65,1.45)
         nose=gaussian(x,0,1.63)*gaussian(y,-.5,2.24)
         cheek=gaussian(abs(x),3.97,1.8)*gaussian(y,.3,1.4)
         brow=gaussian(abs(x),3,2.1)*gaussian(y,4.6,.9)
         chin=gaussian(x,0,2.7)*gaussian(y,-8.2,1.4)
         side=1 if x>0 else -1
-        px=.01365*x*w*(1-.115*nose)+.0022*eye*(x-3.15*side)
-        py=1.715+.0122*y+.0034*eye*(y-2.5)+.0017*eye*(abs(x)-3.15)+.002*nose
-        pz=.052+.0135*z-.010*nose+.007*eye+.004*cheek-.004*brow-.004*chin
+        px=.01335*x*w*(1-.115*nose)+.0022*eye*(x-3.15*side)
+        py=1.715+.0122*y+.003*eye*(y-2.5)+.00065*eye*(abs(x)-3.15)+.002*nose
+        pz=.052+.0135*z-.013*nose+.004*eye+.004*cheek-.004*brow-.002*chin
+        # Recede the crown into the scalp above the natural hairline.
+        pz-=.042*max(0,(y-5.65)/2.65)**2
         out.append((px,py,pz))
     return out
 
-def project(x,y):
-    # Control rows in the square 1254 px frontal study, from chin through forehead.
-    row,scale=interpolate(y,[(-9.41,1228,55),(-7,1117,58),(-5.36,1037,61),
-        (-4,968,66),(-3.4,919,67),(-2.05,839,68),(-1.12,785,68),
-        (0,705,69),(2.64,514,71),(4.6,409,67),(6.5,275,56),(8.3,142,51)])
+def project(x,y,female):
+    # Correspondence with the two frontal studies in Vigil.png.
+    row,scale=interpolate(y,[(-9.41,879,40),(-7,827,43),(-5.36,769,47),
+        (-4.24,708,52),(-3.4,672,53),(-2.05,600,54),(-1.12,553,56),
+        (0,491,56),(2.64,366,54),(4.6,297,54),(6.5,187,44),(8.3,87,40)])
     a=abs(x)
-    row-=gaussian(y,2.65,1.05)*18*(a-3.1)*gaussian(a,3.2,2.9)
-    row-=30*gaussian(y,4.73,1.17)*(a-3.8)*gaussian(a,3.5,3.8)
-    # Compress temple UVs so the printed hair never crosses the 3D hairline.
-    dx=scale*min(a,4.65)+max(0,a-4.65)*26
-    return (.75+(dx if x<0 else -dx)/2508,1-row/1254)
+    row-=gaussian(y,2.65,1.05)*6*(a-3.1)*gaussian(a,3.2,2.9)
+    row-=15*gaussian(y,4.73,1.17)*(a-3.8)*gaussian(a,3.5,3.8)
+    if not female:row-=12+8*gaussian(y,2.65,1.45)
+    dx=scale*min(a,4.55)+max(0,a-4.55)*15
+    return ((1342 if female else 465)+(dx if x<0 else -dx))/1774,1-row/887
 
 def face_material(root):
-    mat=bpy.data.materials.get('Frost complexion') or bpy.data.materials.new('Frost complexion')
+    mat=bpy.data.materials.get('Vigil complexion') or bpy.data.materials.new('Vigil complexion')
     mat.use_nodes=True
     nodes=mat.node_tree.nodes;link=mat.node_tree.links.new
     nodes.clear()
     tex=nodes.new('ShaderNodeTexImage')
-    tex.image=bpy.data.images.load(str(root/'Assets/Game/FrostFace.png'),check_existing=True)
+    tex.image=bpy.data.images.load(str(root/'Assets/Game/Vigil.png'),check_existing=True)
     tex.image.pack()
     uv=nodes.new('ShaderNodeTexCoord')
     scale=nodes.new('ShaderNodeMapping')
-    scale.inputs['Scale'].default_value=(2,1,1)
-    scale.inputs['Location'].default_value=(-1,0,0)
+    scale.inputs['Scale'].default_value=(1,1,1)
+    scale.inputs['Location'].default_value=(0,0,0)
     bs=nodes.new('ShaderNodeBsdfPrincipled')
     bs.inputs['Roughness'].default_value=.57
     bs.inputs['Specular IOR Level'].default_value=.22
@@ -55,27 +57,50 @@ def face_material(root):
     link(tex.outputs[0],bs.inputs[0]);link(bs.outputs[0],out.inputs[0])
     return mat
 
-def face(head,root):
+def face(head,root,female):
     source,polygons,_=reference(root)
     points=face_points(source)
+    if not female:
+        points=[(x*(1.045+.24*gaussian(y,-6,3)),py+.0013*y,
+                 z+.007*gaussian(y,4.4,1.1)+.006*gaussian(y,-1,1.7))
+                for (x,py,z),(_,y,_) in zip(points,source)]
     vertices=[];lookup={}
     for p,orig in zip(points,source):
         x,y,z=p
         v=head.mesh.verts.new((-x,-z,y))
         v[head.vertex_color]=(1,1,1,12/255)
-        vertices.append(v);lookup[v]=project(*orig[:2])
+        vertices.append(v);lookup[v]=project(*orig[:2],female)
     head.vertices.extend(vertices)
-    for poly in polygons:head.face(tuple(vertices[i] for i in poly))
+    for poly in polygons:
+        if not any(set(poly).issubset(eye) for eye in EYES):
+            head.face(tuple(vertices[i] for i in poly))
+    # Build convex eyes inside the eyelid boundaries, preserving the painted iris.
+    for eye in EYES:
+        edge=[vertices[i] for i in eye]
+        center=sum((v.co for v in edge),Vector())/len(edge)
+        uv=sum((Vector(lookup[v]) for v in edge),Vector((0,0)))/len(edge)
+        def eye_vertex(p,tex,r):
+            v=head.mesh.verts.new(p)
+            v.co.y-=.0042*(1-r*r)
+            v[head.vertex_color]=(1,1,1,12/255)
+            head.vertices.append(v)
+            lookup[v]=tex
+            return v
+        mid=eye_vertex(center,uv,0)
+        inner=[eye_vertex(center.lerp(v.co,.55),uv.lerp(Vector(lookup[v]),.55),.55) for v in edge]
+        for i,v in enumerate(edge):
+            head.face((edge[i-1],v,inner[i],inner[i-1]))
+            head.face((inner[i-1],inner[i],mid))
     previous=[vertices[i] for i in OVAL]
-    for j in range(1,11):
-        angle=pi*j/22
+    for j in range(1,7):
+        angle=pi*j/14
         ring=[]
         for index in OVAL:
             x,y,z=points[index]
             v=head.mesh.verts.new((-x*cos(angle),.123*sin(angle)-z*(1-sin(angle)),1.72+(y-1.72)*cos(angle)))
             v[head.vertex_color]=(1,1,1,12/255)
             ring.append(v);head.vertices.append(v)
-            lookup[v]=(.75+(-.143 if x>0 else .143),.45)
+            lookup[v]=((.75 if female else .25)+(-.143 if x>0 else .143),.45)
         for i in range(len(ring)):
             head.face((previous[i-1],previous[i],ring[i],ring[i-1]))
         previous=ring
@@ -83,52 +108,38 @@ def face(head,root):
     for poly in head.faces:
         for l in poly.loops:l[head.uv_layer].uv=lookup[l.vert]
 
-def locks(head):
-    # Crown, narrow temple strands, high tie and a curved fan of silver locks.
-    silver=[(145,150,179),(182,186,208),(229,226,234),(200,199,221)]
+def locks(head, obj, root, female):
+    # Dark underlayer below the swept hair and high tie.
+    roots=(90,87,102) if female else (38,28,27)
     rows=[]
-    for j in range(13):
-        row=[];t=j/12
+    for j in range(8):
+        row=[];t=j/7
         for i in range(36):
             a=2*pi*i/36
             front=max(0,cos(a))
-            base=1.661+.144*front**1.15+.007*sin(3*a)
-            y=base+(1.878-base)*sin(1.545*t)
-            w=.119*max(.0001,1-((y-1.733)/.146)**2)**.5
-            z=(.148 if front>0 else .165)*max(.0001,1-((y-1.733)/.146)**2)**.5
-            row.append(((w*sin(a),y,z*cos(a)-.012),(*silver[0],16)))
+            base=1.648+.159*front**1.08+.007*sin(3*a)
+            y=base+(1.855-base)*sin(1.545*t)
+            w=.109*max(.0001,1-((y-1.733)/.146)**2)**.5
+            z=(.136 if front>0 else .145)*max(.0001,1-((y-1.733)/.146)**2)**.5
+            row.append(((w*sin(a),y,z*cos(a)-.012),(*roots,16)))
         rows.append(row)
     head.rings(rows,True)
-    for s in (-1,1):
-        for j in range(17):
-            u=j/16
-            head.strand(((.012,1.809+.059*u,.122-.15*u),
-                (s*(.119+.023*u),1.885+.028*u,.116-.11*u),
-                (s*.159,1.687+.178*u,-.104),
-                (0,1.837,-.162)),.017+.006*sin(j)**2,silver[j%4],j%4!=0)
-        for j in range(7):
-            u=j/6
-            head.strand(((.018+s*.007*u,1.849-.04*u,.075+.037*u),
-                         (s*(.14-.03*u),1.86-.047*u,.16+.006*u),
-                         (s*(.073+.048*u),1.699,.106+.01*u),
-                         (s*(.12+.007*sin(j)),1.515+.16*u+.024*s,.096+.047*u)),
-                         .008+.008*(1-u),silver[(j+1)%4],j%3!=0)
-        for j in range(4):
-            head.strand(((s*.097,1.759,-.014),(s*.143,1.694,-.074),
-                (s*.092,1.637,-.126),(s*.15,1.547+.027*j,-.065)),.013,silver[j],False)
-    for j in range(31):
-        f=j/30;a=2*pi*f
-        end=.238+.165*sin(pi*f)+.05*sin(7*a)
-        head.strand(((-.01,1.827,-.112),
-            (-.133+.119*cos(a),2.083+.05*sin(a),-.26+.094*sin(a)),
-            (-.302+.103*cos(a),1.611+.069*cos(a),-.384+.071*sin(a)),
-            (-end,1.348+.175*cos(a)+.053*sin(3*a),-.484+.091*sin(a))),
-            .012+.013*sin(pi*f),silver[j%4],j%3!=0)
+    import silver
+    mat=silver.material(root)
+    if obj.data.materials.find(mat.name)<0:obj.data.materials.append(mat)
+    skin=head.material_index
+    head.material_index=obj.data.materials.find(mat.name)
+    begin=len(head.vertices)
+    silver.style(head,female)
+    if not female:
+        for vertex in head.vertices[begin:]:
+            vertex[head.vertex_color]=(.27,.201,.18,16/255)
+    head.material_index=skin
     for s in (-1,1):
         ear=[]
         for j in range(8):
-            v=j/7;r=.013*sin(pi*v)+.002
-            ear.append([((s*(.102+r*cos(i*pi/5)),1.669+.057*v,-.014+.02*sin(i*pi/5)),(207,152,133,0)) for i in range(10)])
+            v=j/7;r=.01*sin(pi*v)+.002
+            ear.append([((s*(.101+r*cos(i*pi/5)),1.663+.061*v,-.014+.02*sin(i*pi/5)),(207,152,133,0)) for i in range(10)])
         head.rings(ear,True)
 
 def fit(obj):
@@ -166,8 +177,9 @@ def fit(obj):
     obj['fitted']=True
     obj.data.update()
 
-def rebuild(root):
-    obj=bpy.data.objects['Frost Body']
+def rebuild(root,name='Frost'):
+    female=name=='Frost'
+    obj=bpy.data.objects[name+' Body']
     mesh=bmesh.new();mesh.from_mesh(obj.data)
     tint=mesh.verts.layers.float_color['Tint']
     # Remove the old face, eyes and hair as connected islands; preserve the neck.
@@ -184,17 +196,19 @@ def rebuild(root):
     bmesh.ops.delete(mesh,geom=remove,context='VERTS')
     mesh.to_mesh(obj.data);mesh.free()
     for piece in bpy.data.objects:
-        if piece.get('hero')=='Frost':fit(piece)
+        if female and piece.get('hero')=='Frost':fit(piece)
     mesh=bmesh.new();mesh.from_mesh(obj.data)
     mat=face_material(root)
     if obj.data.materials.find(mat.name)<0:obj.data.materials.append(mat)
     head=Head(mesh,mesh.verts.layers.float_color['Tint'],mesh.loops.layers.uv['Atlas'],obj.data.materials.find(mat.name))
-    face(head,root)
+    face(head,root,female)
     head.material_index=obj.data.materials.find('Leather and skin')
-    locks(head)
+    locks(head,obj,root,female)
     bmesh.ops.recalc_face_normals(mesh,faces=head.faces)
     weights=mesh.verts.layers.deform.verify()
     for v in head.vertices:
-        v.co.z-=.025
+        v.co.x*=.87
+        v.co.y*=.88
+        v.co.z=1.69+(v.co.z-1.715)*.91
         v[weights][obj.vertex_groups['Body'].index]=1
     mesh.to_mesh(obj.data);mesh.free();obj.data.update()

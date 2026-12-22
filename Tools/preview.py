@@ -10,7 +10,7 @@ scene.cycles.use_denoising=False
 scene.cycles.max_bounces=2
 scene.world=bpy.data.worlds.new('Sky')
 scene.world.color=(.034,.053,.12)
-maps=[bpy.data.images.load(str(Path('Assets/Game/'+n+'.png').resolve())) for n in (('Order','Flagstone') if before else ('Order','Flagstone','WandererFaces','FrostFace'))]
+maps=[bpy.data.images.load(str(Path('Assets/Game/'+n+'.png').resolve())) for n in (('Order','Flagstone') if before else ('Order','Flagstone','Vigil','SilverFlow'))]
 mats={}
 def model(name,p,rot=0):
  f=open(('Builds/before/' if before else 'Art/')+name+'.meshbin','rb')
@@ -27,13 +27,13 @@ def model(name,p,rot=0):
   layer=mesh.uv_layers.new()
   for loop in mesh.loops:
    a,b,c,r,g,bl,tag,*uv=data[loop.vertex_index]
-   if tag==12 and name=='Frost':uv[0]=uv[0]*2-1
    if tag==64:uv=[a/4.85,c/4.85]
    if tag==80:uv=[.75+.48*(((-c-2 if abs(a)>8.5 else a)*.25)%1-.5)*4,.015+.46*min(1,max(0,(b-1.74)/2.24))]
    if uv:layer.data[loop.index].uv=uv
   slots={}
   for poly,idx in zip(mesh.polygons,faces):
    key=data[idx[0]][3:7];tag=key[3]
+   if tag==16 and not before:key=(*key,data[idx[0]][8]>0)
    if tag==12:key=(*key,name)
    if key not in mats:
     mat=bpy.data.materials.new(str(key));mat.use_nodes=True
@@ -42,8 +42,12 @@ def model(name,p,rot=0):
     bs.inputs['Base Color'].default_value=col
     if tag in (128,160):bs.inputs['Metallic'].default_value=.55;bs.inputs['Roughness'].default_value=.34
     if tag==255:bs.inputs['Emission Color'].default_value=col;bs.inputs['Emission Strength'].default_value=5
+    if not before and tag==16 and key[-1]:
+     tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[3]
+     mix=mat.node_tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[1].default_value=col
+     mat.node_tree.links.new(tex.outputs[0],mix.inputs[2]);mat.node_tree.links.new(mix.outputs[0],bs.inputs['Base Color'])
     if not before and tag==12:
-     tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[3 if name=='Frost' else 2]
+     tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[2]
      mat.node_tree.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
     if not before and tag in (32,48,64,80,160):
      tex=mat.node_tree.nodes.new('ShaderNodeTexImage');tex.image=maps[int(tag==64)]

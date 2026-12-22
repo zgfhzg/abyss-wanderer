@@ -82,3 +82,19 @@ blender -b Models/WandererRig.blend --python-exit-code 1 -P Tools/frost_review.p
 여성 모델은 검 포함 22,146 삼각형이다. 여섯 동작에서 여성 210,704건과 남성 211,248건의 정점을 비교했고 최대 오차는 0.000002 모델 단위 미만이었다. 메시, UV, 색상 검사와 Python 검사 6개, Chromium 선택 UI와 모의 수신기, .NET 전투 시뮬레이션이 통과했다.
 
 Builds/Frost의 비교 렌더는 Blender Cycles 결과다. quarter-after.png는 전투 시점과 같은 39도 내려다보기 각도로 확대한 베기 동작이다. 다음 로컬 WebGL 빌드에서는 게임 모델 보기와 실제 1층의 피부색, 눈 주변의 음영, 포니테일과 망토의 겹침을 확인한다. 이 버전의 Unity 렌더링과 모바일 성능은 아직 확인하지 못했다.
+
+## v0.5.4 두 방랑자
+
+최신 전신 레퍼런스의 왼쪽 남성과 오른쪽 여성을 외형 기준으로 잡았다. 기존 2.5D 카메라, 전투 수치, 히트박스, 저장 형식은 그대로다. 각자의 턱과 눈썹 부근 형태, 눈의 곡면, 짙은 갈색 머리와 높게 묶은 은발을 조형했다. 양쪽 모두 검을 든 오른팔에 낙인, 오른쪽에 겹견갑, 왼쪽에 남색 망토, 가슴에 나침반 브로치, 허리에 가죽 주머니와 등불을 배치했다.
+
+- Vigil.png는 제공된 레퍼런스를 참고해 생성한 두 얼굴의 정면 텍스처다. 기존 MediaPipe 기본 메시를 변형하고 UV를 각 인물에 맞췄다. SilverFlow.png는 머릿결 방향으로 적용하는 512×128 절차적 텍스처다. 머리카락은 불투명 메시로 구성한다.
+- 선택 카드용 vigil.png는 같은 Blender 리그의 대기 자세를 렌더한 것이다. 게임 모델 보기, 마을, 전투에서는 Forge가 생성한 캐릭터를 사용한다. 카드와 실제 게임은 조명과 셰이더가 다르다.
+- 원본 장비 재현은 커밋 cf24f89의 Models/Order.blend 사본을 열어 Tools/order.py에 `-- vigil`을 넘긴다. 현재 편집본을 직접 수정했다면 README의 `-- export`를 사용한다. 이후 Tools/skin.py로 동작을 다시 생성하고 아래 명령으로 카드를 갱신한다.
+- Blender와 Unity 입력 데이터의 메시와 UV를 검사했다. 여섯 동작의 표본 프레임에서 남성 228,048건, 여성 230,592건을 비교한 결과 정점 위치 최대 오차는 0.000002 모델 단위 미만이었다.
+- 남은 작업은 Unity 6 WebGL에서 얼굴과 낙인 명도, 머리카락과 망토의 관통, 왼쪽 어깨와 팔 경계, 실제 기기 프레임 확인이다. 원화의 미세한 모발과 갑옷 음각, 천의 찢어진 가장자리는 단순화했다.
+
+```bash
+blender -b Models/WandererRig.blend --python-exit-code 1 -P Tools/pair.py -- final
+blender -b Models/WandererRig.blend --python-exit-code 1 -P Tools/pair.py -- faces
+blender -b Models/WandererRig.blend --python-exit-code 1 -P Tools/pair.py -- combat
+```

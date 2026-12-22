@@ -15,7 +15,13 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/chromium')
     page=b.new_page(has_touch=True)
     page.set_default_timeout(4500)
-    page.goto(url)
+    with page.expect_response("**/Selection/vigil.png") as render:
+        page.goto(url)
+    assert render.value.ok
+    assert "Selection/vigil.png" in (assets/'Game/Wanderer.Selection.cs').read_text()
+    assert page.locator('.art').evaluate_all("""els => els.length===2 &&
+        els.every(e=>getComputedStyle(e).backgroundImage.includes('vigil.png')) &&
+        getComputedStyle(els[0]).backgroundPosition!==getComputedStyle(els[1]).backgroundPosition""")
     for w,h in [(1280,720),(844,390),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.screenshot(path=str(dest/f'choice-{w}.png'),full_page=True)

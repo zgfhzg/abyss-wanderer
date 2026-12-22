@@ -38,7 +38,7 @@ public static class Forge {
         var settings=AssetImporter.GetAtPath(path) as TextureImporter;
         if(!settings)throw new System.Exception("Missing texture "+path);
         // The custom shader explicitly converts the final colour from sRGB.
-        int size=name=="FrostFace"?512:1024;
+        int size=name=="SilverFlow"?512:1024;
         if(settings.sRGBTexture || settings.maxTextureSize!=size || !settings.mipmapEnabled ||
            settings.wrapMode!=TextureWrapMode.Repeat || settings.isReadable) {
             settings.sRGBTexture=false;settings.maxTextureSize=size;
@@ -144,8 +144,8 @@ public static class Forge {
         var order=Atlas("Order");
         surface=Shared("Relic");
         surface.SetTexture("_Order",order);
-        surface.SetTexture("_Faces",Atlas("WandererFaces"));
-        surface.SetTexture("_FrostFace",Atlas("FrostFace"));
+        surface.SetTexture("_Faces",Atlas("Vigil"));
+        surface.SetTexture("_SilverFlow",Atlas("SilverFlow"));
         VaultArt.SetStoneMaps(surface);
         surface.SetTexture("_Grain",Grain());
         EditorUtility.SetDirty(surface);

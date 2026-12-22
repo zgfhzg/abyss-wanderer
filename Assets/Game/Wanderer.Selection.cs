@@ -90,7 +90,7 @@ public partial class Wanderer {
 #else
         if(!portraits) {
             portraits=new Texture2D(2,2);
-            portraits.LoadImage(System.IO.File.ReadAllBytes(System.IO.Path.Combine(Application.streamingAssetsPath,"Selection/wanderers.png")),true);
+            portraits.LoadImage(System.IO.File.ReadAllBytes(System.IO.Path.Combine(Application.streamingAssetsPath,"Selection/vigil.png")),true);
         }
 #endif
     }

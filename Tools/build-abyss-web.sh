@@ -37,7 +37,7 @@ public static class AbyssCloudBuild {
         RunChecks.Test();
         Forge.Generate();
         PlayerSettings.productName = "Abyss Wanderer";
-        PlayerSettings.bundleVersion = "0.5.3";
+        PlayerSettings.bundleVersion = "0.5.4";
         PlayerSettings.WebGL.decompressionFallback = false;
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         var report = BuildPipeline.BuildPlayer(
@@ -58,6 +58,6 @@ mkdir -p Licenses
 cp "$root/Docs/GraphicsDemo.md" Licenses/AssetCredits.md
 cp "$root/Models/FaceReference/LICENSE" Licenses/MediaPipe-Apache-2.0.txt
 cp "$root/Assets/Resources/NanumGothic-OFL.txt" Licenses/NanumGothic-OFL.txt
-zip -qr "$tmp/Abyss-Wanderer-v0.5.3-WebGL.zip" .
-unzip -tq "$tmp/Abyss-Wanderer-v0.5.3-WebGL.zip"
-echo "ZIP: $tmp/Abyss-Wanderer-v0.5.3-WebGL.zip"
+zip -qr "$tmp/Abyss-Wanderer-v0.5.4-WebGL.zip" .
+unzip -tq "$tmp/Abyss-Wanderer-v0.5.4-WebGL.zip"
+echo "ZIP: $tmp/Abyss-Wanderer-v0.5.4-WebGL.zip"

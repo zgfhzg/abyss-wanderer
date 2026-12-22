@@ -96,21 +96,31 @@ class Contract(unittest.TestCase):
                         if part==0:
                             self.assertGreater(sum(v[6]==32 for v in verts),500)
                             portrait=[v for v in verts if v[6]==12]
+                            flow=[v for v in verts if v[6]==16 and v[8]>0]
+                            self.assertGreater(len(flow),2000)
+                            self.assertTrue(all(0<v[7]<1 and v[8]<1 for v in flow))
+                            self.assertTrue((root/"Assets/Game/SilverFlow.png").is_file())
+                            self.assertIn('SetTexture("_SilverFlow",Atlas("SilverFlow"))',src)
                             self.assertGreaterEqual(len(portrait),468)
-                            self.assertGreater(max(v[2] for v in portrait),.14)
+                            self.assertGreater(max(v[2] for v in portrait),.12)
                             atlas_half=0 if name=='Ash' else .5
                             self.assertTrue(all(atlas_half<v[7]<atlas_half+.5 for v in portrait))
                             if name=='Frost':
                                 # Catch accidental re-use of the original jaw or shoulder plates.
                                 jaw=[abs(v[0]) for v in portrait if v[1]<1.63]
                                 self.assertTrue(.05<max(jaw)<.07)
-                                self.assertTrue((root/'Assets/Game/FrostFace.png').is_file())
-                                self.assertIn('SetTexture("_FrostFace",Atlas("FrostFace"))',src)
-                                self.assertIn('SAMPLE_TEXTURE2D(_FrostFace',read('Assets/Game/Relic.shader'))
-                        if name=='Frost' and part in (1,3):
+                                self.assertTrue((root/'Assets/Game/Vigil.png').is_file())
+                                self.assertIn('SetTexture("_Faces",Atlas("Vigil"))',src)
+                                self.assertIn('SAMPLE_TEXTURE2D(_Faces',read('Assets/Game/Relic.shader'))
+                        if part==1:
+                            self.assertGreater(sum(v[6]==255 for v in verts),100)
+                            self.assertTrue(any(v[6]==160 and v[1]>1.31 for v in verts))
+                        if part==3:
+                            self.assertFalse(any(v[6]==160 and v[1]>1.31 for v in verts))
+                        if name=='Frost' and part==1:
                             self.assertTrue(.30<max(abs(v[0]) for v in verts if v[1]>1.32)<.35)
                         for v in verts:
-                            if v[6] in (12,32,48,160):
+                            if v[6] in (12,32,48,160) or (v[6]==16 and v[8]>0):
                                 self.assertTrue(0<v[7]<1 and 0<v[8]<1)
                             else:self.assertEqual(v[7:],(0,0))
                         self.assertEqual(any(v[6]==160 for v in verts),part in (0,1,3,5,7))

@@ -19,7 +19,7 @@ def bind(name):
     pivots={o['part']:unity(o.location) for o in parts}
     joints={'Hips':('',(0,.91,0)), 'Chest':('Hips',(0,1.13,0)), 'Head':('Chest',(0,1.55,0)),
             'Mantle':('Chest',(0,1.48,-.14)), 'Hem':('Mantle',(-.13,.88,-.42))}
-    if name=='Frost':joints['Ponytail']=('Head',(-.04,1.827,-.124))
+    if name=='Frost':joints['Ponytail']=('Head',(.019,1.772,-.121))
     for side,upper,s in [('R','Blade',1),('L','Brand',-1)]:
         knee=pivots['Shin'+side]
         joints[upper]=('Chest',pivots[upper])
@@ -57,7 +57,7 @@ def bind(name):
             if label=='Body':
                 if tag==32:mix('Mantle','Hem',(1.23-y)/.66)
                 elif tag==16 and name=='Frost' and z<-.15:
-                    mix('Head','Ponytail',(-z-.15)/.145)
+                    mix('Head','Ponytail',(-z-.15)/.088)
                 elif tag in (12,16):rigid('Head')
                 elif y>1.52 and tag==0:mix('Chest','Head',(y-1.52)/.09)
                 elif y<.93 and abs(x)>.121:
@@ -104,9 +104,9 @@ def pose(clip,t):
             ElbowR=([-4,-36,-11,-7,-4][i],0,0),GripR=([0,-17,5,13,0][i],0,0),
             Brand=([-3,10,18,-8,-3][i],-twist*.4,-10),ElbowL=(-19*sin(pi*t),0,0),
             Mantle=(14*sin(pi*t),-twist*.4,0),Hem=(8*sin(pi*t),-twist*.62,0))
-    if clip=='Idle':p['Ponytail']=(3*s,3*c,28+4*s)
-    elif clip=='Run':p['Ponytail']=(7*sin(2*a),7*c,12+5*s)
-    else:p['Ponytail']=(4*s,10*sin(pi*t),28-18*sin(pi*t))
+    if clip=='Idle':p['Ponytail']=(3*s,3*c,2+3*s)
+    elif clip=='Run':p['Ponytail']=(7*sin(2*a),7*c,4+4*s)
+    else:p['Ponytail']=(4*s,10*sin(pi*t),2-8*sin(pi*t))
     return p
 
 def bake(arm,name,joints):
@@ -117,8 +117,8 @@ def bake(arm,name,joints):
         arm.animation_data.action=action
         for k in range(n+1):
             p=pose(clip,k/n)
-            if name=='Frost' and clip=='Idle':
-                p.update(Blade=(-6,5,0),Brand=(-6,1,0))
+            if clip=="Idle":
+                p.update(Blade=(1,0,-1),Brand=(1,0,7),GripR=(14,0,20))
             for label in joints:
                 bone=arm.pose.bones[label]
                 bone.rotation_mode='QUATERNION'
