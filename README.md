@@ -4,7 +4,7 @@
 
 ## v0.5.3 실행과 확인
 
-현재 소스는 `85801e7`의 데모에서 이어서 작업했다. Dist의 기존 빌드는 변경 전 비교용이다. macOS에서 Unity를 닫고 저장소 루트에서 `bash Tools/build-abyss-web.sh`를 실행하면 프리팹과 장면을 새로 생성하고 두 캐릭터의 스킨과 검 움직임을 검사한 뒤 `Abyss-Wanderer-v0.5.3-WebGL.zip`을 만든다. 편집용 Blender 파일은 WebGL에 포함되지 않는다.
+현재 WebGL 빌드는 소스 커밋 `487d6a5`를 Unity 6000.3.30f1로 빌드했다. [v0.5.3 WebGL ZIP](Dist/Abyss-Wanderer-v0.5.3-WebGL.zip) · [남녀 방랑자 Blender 렌더](Docs/ArtReference/wanderers-v0.5.3.png) macOS에서 Unity를 닫고 저장소 루트에서 `bash Tools/build-abyss-web.sh`를 실행하면 프리팹과 장면을 새로 생성하고 두 캐릭터의 스킨과 검 움직임을 검사한 뒤 `Abyss-Wanderer-v0.5.3-WebGL.zip`을 만든다. 편집용 Blender 파일은 WebGL에 포함되지 않는다.
 
 **게임 모델 보기**에서 대기, 달리기, 패링, 3연타를 선택할 수 있다. 전투 시점은 1층과 같은 카메라 각도와 크기를 쓴다. 동작 확인을 위해 3연타는 느리게 재생한다. 전투 중에는 기존 공격과 히트 스톱 진행률을 따른다. [작업 내용과 남은 검증](Docs/GraphicsDemo.md#v053-여성-방랑자)
 
