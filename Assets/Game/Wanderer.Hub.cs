@@ -19,7 +19,7 @@ public partial class Wanderer {
         "번개  ·  20% 추가타\n서리와 조합 시 피해 증가","정밀  ·  치명 +7%","반격파  ·  패링 광역 피해\n서리와 조합 시 적 경직","집중  ·  회전 대기 감소"
     };
     string ItemName(Gear g)=>grades[g.grade]+" "+(g.slot==0?types[g.weapon]:gearNames[g.slot])+" +"+g.rank;
-    void Commit() { run.Refresh();Save(); }
+    void Commit() { run.Refresh();ApplyArmor();Save(); }
     void Hub() {
         var r=run;
         GUI.skin.button.fontSize=21;

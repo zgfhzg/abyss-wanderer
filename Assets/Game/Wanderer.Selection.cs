@@ -5,7 +5,47 @@ using UnityEngine.Scripting;
 namespace Abyss {
 public partial class Wanderer {
     [System.Serializable] class Choice { public string name; public bool silver; }
-    bool choosing;
+    bool choosing,inspecting,closeUp;
+    float yaw;
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern void AbyssResume();
+#endif
+    [Preserve]
+    public void PreviewSelection(string silver) {
+        if(!choosing || run.stage!=Stage.Village)return;
+        draft.silver=silver=="1";
+        yaw=-14;motion=0;inspecting=true;closeUp=false;
+        clearPreviewFocus=true;
+    }
+    bool clearPreviewFocus;
+    void RenderPreview() {
+        cam.transform.rotation=Quaternion.Euler(6,45,0);
+        cam.orthographicSize=(closeUp ? .56f:1.23f)*Mathf.Max(1,1.56f/cam.aspect);
+        cam.transform.position=Vector3.up*(closeUp?1.456f:.96f)-cam.transform.forward*32;
+        Shader.SetGlobalVector("_VaultScale",new Vector4(room.localScale.x,room.localScale.z,0,0));
+        art.Draw(run,0);
+        for(int i=1;i<live.Length;i++)if(live[i])live[i].SetActive(false);
+        float angle=(225+yaw)*Mathf.Deg2Rad;
+        Show(0,draft.silver?1:0,System.Numerics.Vector2.Zero,
+             new System.Numerics.Vector2(Mathf.Sin(angle),Mathf.Cos(angle)));
+    }
+    void PreviewControls() {
+        if(clearPreviewFocus){GUI.FocusControl(null);clearPreviewFocus=false;}
+        GUI.skin.label.alignment=TextAnchor.MiddleCenter;
+        GUI.skin.label.fontSize=23;GUI.skin.button.fontSize=23;
+        Panel(24,26,291,64);
+        Label(24,34,291,draft.silver?"여성 방랑자  ·  게임 모델":"남성 방랑자  ·  게임 모델");
+        if(Button(985,26,268,"캐릭터 선택으로")) {
+            inspecting=false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            AbyssResume();
+#endif
+        }
+        if(Button(44,322,114,"좌 30°"))yaw-=30;
+        if(Button(1122,322,114,"우 30°"))yaw+=30;
+        if(Button(985,616,268,closeUp?"전신 보기":"얼굴과 갑옷 보기"))closeUp=!closeUp;
+        if(Button(24,616,268,"정면 보기"))yaw=0;
+    }
     Choice draft;
     Font korean;
     Texture2D portraits;
@@ -49,6 +89,7 @@ public partial class Wanderer {
 #endif
     }
     void DrawSelection() {
+        if(inspecting){PreviewControls();return;}
         Panel(0,0,1280,720);
 #if !UNITY_WEBGL || UNITY_EDITOR
         GUI.skin.label.alignment=TextAnchor.MiddleCenter;
@@ -89,6 +130,7 @@ public partial class Wanderer {
         GUI.backgroundColor=gold;
         if(Button(754,511,432,created?"변경 사항 저장":"여정 시작"))ConfirmSelection(JsonUtility.ToJson(draft));
         GUI.enabled=true;GUI.backgroundColor=Color.white;
+        if(Button(754,580,432,"게임 모델 보기"))PreviewSelection(draft.silver?"1":"0");
         if(details>=0)Text(60,644,1160,(details==0?"짙은 갈색 머리와 낡은 은빛 견갑":"묶은 은발과 날렵한 은빛 경갑")+"  ·  두 방랑자의 전투 성능은 같습니다.",21,gold);
 #endif
     }

@@ -1,5 +1,9 @@
 Shader "Abyss/Relic" {
- Properties { _Grain("Grain",2D)="gray" {} }
+ Properties {
+   _Grain("Grain",2D)="gray" {}
+   _Order("Knight",2D)="white" {}
+   _Stone("Floor",2D)="gray" {}
+ }
  SubShader {
  Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
  Pass {
@@ -12,14 +16,20 @@ Shader "Abyss/Relic" {
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  TEXTURE2D(_Grain);
  SAMPLER(sampler_Grain);
- float4 _VaultScale;
- struct Input {float3 pos:POSITION; float3 n:NORMAL; half4 color:COLOR;};
+ TEXTURE2D(_Order);
+ SAMPLER(sampler_Order);
+ TEXTURE2D(_Stone);
+ SAMPLER(sampler_Stone);
+ float4 _VaultScale, _CutLight, _PlateTint;
+ struct Input {float3 pos:POSITION; float3 n:NORMAL; half4 color:COLOR; float2 atlas:TEXCOORD0;};
  struct Output {
     float4 pos:SV_POSITION;
     half4 color:COLOR;
     float3 normal:TEXCOORD0;
     float2 uv:TEXCOORD1;
     half3 glow:TEXCOORD2;
+    float2 atlas:TEXCOORD3;
+    half shade:TEXCOORD4;
  };
  // Two repeating rows of fire bowls. Falloff is evaluated per vertex.
  float3 bowls(float x,float y,float z,float start) {
@@ -30,13 +40,38 @@ Shader "Abyss/Relic" {
  }
  Output vert(Input v) {
     Output o;
+    // Byte 32 is reserved for the player cloak. Pin the collar to the shoulders.
+    if(abs(v.color.a-.12549)<.002) {
+        float hem=saturate((1.5-v.pos.y)*.83);
+        v.pos.xz+=hem*hem*float2(.068,.045)*sin(3.2*_Time.y+5*v.pos.y+7*v.pos.x);
+    }
+    // Flame tips and embers share the room mesh. Keep the bowl rim anchored.
+    if(v.color.a>.99 && v.color.g>.68 && max(abs(v.pos.x),abs(v.pos.z))>5.9) {
+        float k=saturate((v.pos.y-.81)*1.7);
+        float phase=dot(v.pos.xz,float2(3.1,4.7))+_Time.y*6.4;
+        v.pos.xy+=k*float2(.076*sin(phase),.092*sin(phase*1.42));
+    }
     float3 p=TransformObjectToWorld(v.pos);
     o.pos=TransformWorldToHClip(p);
     o.normal=TransformObjectToWorldNormal(v.n);
     o.color=v.color;
+    o.atlas=v.atlas;
+    o.shade=1;
+    if(abs(v.color.a-80./255.)<.002) {
+        float horizontal=abs(v.pos.x)>8.5 ? -v.pos.z-2 : v.pos.x;
+        o.atlas=float2(.75+.48*(frac(horizontal*.25)-.5)*4,.015+.46*saturate((v.pos.y-1.74)/2.24));
+    }
+    if(abs(v.color.a-64./255.)<.002) {
+        o.atlas=v.pos.xz/4.85;
+        float2 edge=float2(9,7)-abs(v.pos.xz);
+        o.shade=.36+.64*smoothstep(0,2.7,min(edge.x,edge.y));
+    }
+    if(abs(v.color.a-.62745)<.002)o.color.rgb*=_PlateTint.rgb;
     o.uv=v.pos.xz+float2(.46,.87)*v.pos.y;
     float2 q=p.xz/max(_VaultScale.xy,.01);
     o.glow=bowls(q.x,p.y,q.y-6.27,0)+bowls(-q.y,p.y,q.x-8.27,2);
+    float3 delta=p-_CutLight.xyz;
+    o.glow+=half3(.49,.12,.95)*(_CutLight.w/(.75+dot(delta,delta)));
     return o;
  }
  half4 frag(Output i, FRONT_FACE_TYPE front:FRONT_FACE_SEMANTIC):SV_Target {
@@ -44,18 +79,39 @@ Shader "Abyss/Relic" {
     half3 v=UNITY_MATRIX_V[2].xyz;
     Light sun=GetMainLight();
     half3 l=sun.direction;
-    half metal=step(.3,i.color.a);
+    half tag=i.color.a*255;
+    half metal=step(120,tag);
+    half3 pigment=i.color.rgb;
+    half wet=0;
+    if(abs(tag-64)<.5) {
+        half3 rock=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,i.atlas).rgb;
+        half h=dot(rock,half3(.25,.6,.15));
+        // Screen derivatives approximate the chipped relief without another map.
+        n=normalize(n-UNITY_MATRIX_V[0].xyz*clamp(ddx(h),-.16,.16)*1.7
+                     -UNITY_MATRIX_V[1].xyz*clamp(ddy(h),-.16,.16)*1.7*_ProjectionParams.x);
+        wet=smoothstep(.17,.41,h)*i.shade;
+        pigment=rock*half3(.88,.97,1.19)*i.shade;
+    } else if(i.atlas.x>.001) {
+        half3 fabric=SAMPLE_TEXTURE2D(_Order,sampler_Order,i.atlas).rgb;
+        pigment*=fabric*lerp(1.32,1.13,metal);
+    }
     half emit=step(.8,i.color.a);
     half grit=SAMPLE_TEXTURE2D(_Grain,sampler_Grain,i.uv*.76).r-.5;
     half diffuse=saturate(dot(n,l)*.73+.27);
     half rim=1-saturate(dot(v,n));
-    half spec=pow(saturate(dot(n,SafeNormalize(l+v))),lerp(12,42,metal));
-    half3 base=i.color.rgb*(1+grit*lerp(1.05,.46,metal));
-    half3 col=base*(half3(.31,.38,.54)+sun.color*diffuse*.57+i.glow*1.65);
+    half spec=pow(saturate(dot(n,SafeNormalize(l+v))),lerp(18,58,metal));
+    half3 base=pigment*(1+grit*lerp(.53,.34,metal));
+    half3 col=base*(half3(.23,.27,.39)+sun.color*diffuse*.66+i.glow*1.28);
     col*=lerp(half3(1,1,1),half3(1.35,.64,.58),_VaultScale.z*.6);
     col+=half3(.12,.015,.18)*_VaultScale.w*rim;
-    col+=half3(.55,.76,1)*rim*rim*(.16+.32*metal);
-    col+=spec*(.05+.65*metal)*(1+grit);
+    half3 reflection=reflect(-v,n);
+    half sky=smoothstep(.12,.36,reflection.y);
+    col*=1+metal*(sky*.28-.21);
+    half back=saturate(dot(n,half3(.82,.43,.38)));
+    col+=half3(.46,.69,1)*rim*rim*(.13+.22*metal+.43*back);
+    col+=half3(1,.57,.24)*saturate(-reflection.x)*metal*rim*.22;
+    col+=spec*(.025+.54*metal)*(1+grit);
+    col+=wet*(i.glow*.16+half3(.05,.07,.105)*sky);
     col=lerp(col,i.color.rgb*1.23+half3(.07,.04,.11),emit);
     #ifndef UNITY_COLORSPACE_GAMMA
     col=SRGBToLinear(max(col,0));

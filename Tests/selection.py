@@ -40,8 +40,19 @@ with sync_playwright() as p:
     f.locator('#hero').fill('1234567890123')
     assert len(f.locator('#hero').input_value())==12
     f.locator('#hero').fill('  여울  ')
+    for w,h,card,value in [(844,390,'#f',1),(1280,720,'#m',0)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        f.locator(card).tap()
+        assert f.locator('.preview').bounding_box()['y']<h
+        page.screenshot(path=str(dest/f'embedded-{w}.png'))
+        f.locator('.preview').tap()
+        page.locator('iframe').wait_for(state='hidden')
+        assert page.evaluate('window.sent')==['Abyss','PreviewSelection',value]
+        page.evaluate('LibraryManager.library.AbyssResume()')
+        assert f.locator('#hero').input_value()=='  여울  '
+        assert f.locator(card).get_attribute('aria-pressed')=='true'
     f.locator('.go').tap()
-    page.wait_for_function("window.sent !== undefined")
+    page.wait_for_function("window.sent[1]==='ConfirmSelection'")
     assert page.evaluate('window.sent')==['Abyss','ConfirmSelection',dict(type='abyss-select',name='여울',silver=False)]
     page.evaluate("url=>LibraryManager.library.AbyssSelect(url+'&edit=1&atk=37&silver=0','여울')",url)
     f.locator('#hero').wait_for()

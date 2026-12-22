@@ -51,21 +51,31 @@ class Contract(unittest.TestCase):
                 def unpack(fmt):
                     return struct.unpack('<'+fmt,f.read(struct.calcsize('<'+fmt)))
                 parts=unpack('I')[0]
-                self.assertEqual(parts,1 if name in ('Vault','Slime') else 4 if name in ('Ash','Frost') else 3)
+                self.assertEqual(parts,1 if name in ('Vault','Slime') else 8 if name in ('Ash','Frost') else 3)
                 total=0
+                heights=[]
                 for part in range(parts):
                     label,x,y,z,n,t=unpack('16s3fII')
                     self.assertLess(n,65536)
-                    self.assertEqual(label.rstrip(b'\0'),([b'Body',b'Blade',b'Weapon',b'Brand'] if parts==4 else [b'Body',b'Blade',b'Brand'])[part] if name!='Vault' else b'Vault')
-                    verts=[unpack('3f4B') for i in range(n)]
+                    self.assertEqual(label.rstrip(b'\0'),([b'Body',b'Blade',b'Weapon',b'Brand',b'ThighR',b'ShinR',b'ThighL',b'ShinL'] if parts==8 else [b'Body',b'Blade',b'Brand'])[part] if name!='Vault' else b'Vault')
+                    verts=[unpack('3f4B2f' if parts==8 else '3f4B') for i in range(n)]
                     self.assertTrue(all(math.isfinite(q) for v in verts for q in v[:3]))
-                    if name in ('Ash','Frost') and part==0:
-                        height=max(v[1] for v in verts)-min(v[1] for v in verts)
-                        self.assertTrue(6<=height/.29<=7)
+                    if parts==8:
+                        heights.extend(v[1] for v in verts)
+                        if part==0:self.assertGreater(sum(v[6]==32 for v in verts),500)
+                        for v in verts:
+                            if v[6] in (32,48,160):
+                                self.assertTrue(0<v[7]<1 and 0<v[8]<1)
+                            else:self.assertEqual(v[7:],(0,0))
+                        self.assertEqual(any(v[6]==160 for v in verts),part in (0,1,3,5,7))
+                        if part>=4:
+                            self.assertTrue(.49<y<.92)
+                            self.assertTrue(x>0 if part<6 else x<0)
                     for a,b,c in struct.iter_unpack('<3H',f.read(t*6)):
                         self.assertLess(max(a,b,c),n)
                         self.assertEqual(len({a,b,c}),3)
                     total+=t
                 self.assertEqual(f.read(),b'')
-                self.assertLess(total,40000 if name=='Vault' else 11000)
+                if heights:self.assertTrue(6<=(max(heights)-min(heights))/.29<=7)
+                self.assertLess(total,40000 if name=='Vault' else 18000 if parts==8 else 11000)
 if __name__=='__main__': unittest.main()

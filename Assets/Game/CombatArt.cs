@@ -22,7 +22,11 @@ public sealed class CombatArt {
         arc=Line("Crescent",42,new Color(.61f,.24f,1),.33f);
         echo=Line("Afterimage",42,new Color(.58f,.39f,1,.6f),.14f);
         for(int i=0;i<sparks.Length;i++)sparks[i]=Line("Ember",2,new Color(1,.56f,.15f),.066f);
-        for(int i=0;i<shade.Length;i++)shade[i]=Line("Contact",2,new Color(.009f,.005f,.02f,.78f),.74f);
+        for(int i=0;i<shade.Length;i++) {
+            var shadow=shade[i]=Line("Contact",2,new Color(.009f,.005f,.02f,.84f),.74f);
+            shadow.alignment=LineAlignment.TransformZ;
+            shadow.transform.rotation=Quaternion.Euler(90,0,0);
+        }
     }
     public LineRenderer Line(string name,int n,Color color,float w) {
         var l=new GameObject(name).AddComponent<LineRenderer>();
@@ -54,8 +58,8 @@ public sealed class CombatArt {
     }
     public void Shadow(int slot,Vector3 point,float size) {
         var l=shade[slot];l.enabled=true;
-        l.widthMultiplier=size;
-        var offset=new Vector3(.31f,0,-.31f)*size;
+        l.widthMultiplier=size*.84f;
+        var offset=new Vector3(.46f,0,-.46f)*size;
         var center=point+Vector3.up*.025f;
         l.SetPosition(0,center-offset);l.SetPosition(1,center+offset);
     }
@@ -63,6 +67,7 @@ public sealed class CombatArt {
         foreach(var l in shade)l.enabled=false;
         life=r.stage==Stage.Village?0:Mathf.Max(0,life-dt);
         arc.enabled=echo.enabled=life>0;
+        Shader.SetGlobalVector("_CutLight",new Vector4(r.pos.X,.95f,r.pos.Y,life*4));
         if(life>0) {
             float t=Progress;
             float sweep=spin?360:180;
@@ -76,6 +81,10 @@ public sealed class CombatArt {
                 Vector3 p=center+dir*radius+Vector3.up*(.65f+.35f*u);
                 arc.SetPosition(j,p);echo.SetPosition(j,p-dir*.24f+Vector3.up*.12f);
             }
+            arc.startColor=new Color(.32f,.09f,.81f,.05f);
+            arc.endColor=new Color(.85f,.55f,1,1-t*t);
+            echo.startColor=new Color(.18f,.05f,.58f,0);
+            echo.endColor=new Color(.51f,.26f,1,.74f*(1-t));
             arc.startWidth=echo.startWidth=.005f;
             arc.endWidth=.46f*(1-t*t);echo.endWidth=.16f*(1-t*t);
         }

@@ -36,6 +36,9 @@ dl div{width:33%}dl div+div{border-left:1px solid var(--line)}
 dt{color:var(--muted);font-size:1.5cqw}
 dd{font:bold 2.85cqw Georgia;margin:.42cqw 0 0;color:#f3d8a8}
 .go{font-size:1.9cqw;font-weight:bold;border:1px solid #ffdda0;border-radius:.85cqw;padding:1.3cqw;background:linear-gradient(115deg,#bd965d,#f1d299,#c09c63);color:#241d13}
+.actions{display:flex;gap:.7cqw;grid-column:1/-1}
+.actions button{flex:1;padding-inline:.3cqw}
+.preview{color:var(--gold);background:#20232e;border:1px solid #957950;border-radius:.85cqw;font-size:max(12px,1.52cqw)}
 .go:disabled{opacity:.52;cursor:default}
 dialog{width:min(420px,85vw);border:1px solid #ac8a59;border-radius:18px;background:#171b26;padding:30px}
 dialog::backdrop{background:#03050abb}dialog h2{color:var(--gold);margin-top:0}
@@ -61,7 +64,7 @@ dialog p{font-size:17px;line-height:1.7;word-break:keep-all}dialog button{backgr
 <input id="hero" maxlength="12" placeholder="이름을 입력하세요 (최대 12자)" autocomplete="off" required>
 <dl><div><dt>체력</dt><dd>100</dd></div><div><dt>공격력</dt><dd>15</dd></div><div><dt>방어력</dt><dd>10</dd></div></dl>
 <p class="extra">치명타 <span>5%</span>　 이동 속도 <span>5</span>　 레벨 <span>1</span></p>
-<button class="go" disabled>여정 시작</button>
+<div class="actions"><button class="preview" type="button" hidden>게임 모델 보기</button><button class="go" disabled>여정 시작</button></div>
 </aside>
 </form>
 </main>
@@ -100,7 +103,11 @@ window.addEventListener('message',e=>{
   hero.value=e.data.name;validate()
  }
 })
-if(params.has("game") && parent!==window) parent.postMessage({type:'abyss-ready'},location.origin)
+if(params.has("game") && parent!==window){
+ $('.preview').hidden=false
+ $('.preview').onclick=()=>parent.postMessage({type:'abyss-preview',silver:!!choice},location.origin)
+ parent.postMessage({type:'abyss-ready'},location.origin)
+}
 $('form').onsubmit=e=>{
  e.preventDefault()
  if(!hero.value.trim()||hero.value.length>12)return

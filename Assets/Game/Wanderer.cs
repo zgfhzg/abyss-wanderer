@@ -27,6 +27,7 @@ public partial class Wanderer:MonoBehaviour {
         created=PlayerPrefs.HasKey(Key);
         p=created ? JsonUtility.FromJson<Profile>(PlayerPrefs.GetString(Key)) : new Profile{name="",silver=true};
         run=new Run(JsonUtility.FromJson<Balance>(Resources.Load<TextAsset>("Balance").text),p,System.Environment.TickCount);
+        ApplyArmor();
         korean=Resources.Load<Font>("NanumGothic");
         room=Instantiate(models[10]).transform;
         art=new CombatArt(trace);
@@ -36,19 +37,64 @@ public partial class Wanderer:MonoBehaviour {
             l.loop=true;
         }
     }
+    static readonly Color[] plateColors={
+        Color.white,new Color(.82f,1.08f,.97f),new Color(.75f,.94f,1.24f),
+        new Color(1.02f,.79f,1.21f),new Color(1.32f,1.09f,.72f),
+        new Color(1.31f,.72f,.69f),new Color(.67f,.56f,1.26f)
+    };
+    void ApplyArmor() {
+        Color tint=Color.white;
+        foreach(var gear in p.bag)if(gear.worn && gear.slot==3) {
+            tint=plateColors[Mathf.Clamp(gear.grade,0,plateColors.Length-1)]*(1+.008f*gear.rank);
+            break;
+        }
+        Shader.SetGlobalVector("_PlateTint",new Vector4(tint.r,tint.g,tint.b,1));
+    }
     void Save() {
         PlayerPrefs.SetString(Key,JsonUtility.ToJson(p));PlayerPrefs.Save();
     }
     static Vector3 World(V v) => new Vector3(v.X,0,v.Y);
+    // Cached once per prefab. Only presentation transforms move, never the simulation.
+    sealed class Gait {
+        readonly Transform right,left,kneeR,kneeL,free,body;
+        public Gait(Transform root) {
+            right=root.Find("ThighR");left=root.Find("ThighL");
+            kneeR=root.Find("ShinR");kneeL=root.Find("ShinL");
+            kneeR.SetParent(right,true);kneeL.SetParent(left,true);
+            free=root.Find("Brand");body=root.Find("Body");
+            free.SetParent(body,true);
+            root.Find("Blade").SetParent(body,true);
+        }
+        public void Pose(float phase,float amount,Transform sword,float cutTime,bool guard,bool fighting) {
+            float stride=Mathf.Sin(phase)*amount;
+            float lift=Mathf.Cos(phase)*amount;
+            right.localRotation=Quaternion.Euler(-29*stride-8*amount,0,0);
+            left.localRotation=Quaternion.Euler(29*stride-8*amount,0,0);
+            kneeR.localRotation=Quaternion.Euler(43*Mathf.Max(0,lift),0,0);
+            kneeL.localRotation=Quaternion.Euler(43*Mathf.Max(0,-lift),0,0);
+            float breath=Mathf.Sin(Time.time*2.3f);
+            body.localPosition=Vector3.up*(.006f*breath+.019f*Mathf.Abs(stride));
+            bool cutting=cutTime<1;
+            float swing=cutting ? Mathf.Sin(cutTime*Mathf.PI) : 0;
+            float twist=cutting ? Mathf.Lerp(-36,38,cutTime)*swing : 0;
+            body.localRotation=Quaternion.Euler(0,twist+(fighting?-9:0)+4*stride,0);
+            free.localRotation=Quaternion.Euler(-19*stride+breath+31*swing,-13*swing,-6-12*swing);
+            if(!cutting)sword.localRotation=guard?Quaternion.Euler(-78,-42,8):
+                Quaternion.Euler(13*stride-2+breath-(fighting?16:0),fighting?19:0,6);
+        }
+    }
+    readonly Gait[] gait=new Gait[2];
+    float phase,motion;
     void Show(int slot,int id,V at,V facing,float tilt=0) {
         if(!pool[slot,id]) {
             pool[slot,id]=Instantiate(models[id]);
             var root=pool[slot,id].transform;
             arms[slot,id]=root.Find("Blade");
             if(slot==0) {
+                gait[id]=new Gait(root);
                 blades[id]=root.Find("Weapon");
                 blades[id].SetParent(arms[slot,id],true);
-                offhands[id]=Instantiate(blades[id],root.Find("Brand"),false);
+                offhands[id]=Instantiate(blades[id],root.Find("Body/Brand"),false);
                 var h=blades[id].localPosition;
                 offhands[id].localPosition=new Vector3(-h.x,h.y,h.z);
             }
@@ -62,7 +108,13 @@ public partial class Wanderer:MonoBehaviour {
         if(arm) {
             float t=art.Progress;
             bool cut=slot==0 && run.stage!=Stage.Village && t<1;
-            arm.localRotation=cut ? Quaternion.Euler((p.silver?-63:-45)*Mathf.Sin(t*Mathf.PI),Mathf.Lerp(-95,85,t),p.silver?22:9) : Quaternion.identity;
+            if(cut) {
+                float weight=Mathf.Sin(t*Mathf.PI);
+                float arc=Mathf.SmoothStep(-100,76,t);
+                arm.localRotation=Quaternion.Euler((p.silver?-63:-56)*weight,
+                    Mathf.Lerp(19,arc,Mathf.Sqrt(weight)),6+(p.silver?16:10)*weight);
+            } else arm.localRotation=Quaternion.identity;
+            if(slot==0)gait[id].Pose(phase,motion,arm,cut?t:1,run.stage==Stage.Fight && run.guard>0,run.stage==Stage.Fight);
         }
         art.Shadow(slot,World(at),id==6?1.64f:.93f);
         var actor=pool[slot,id];
@@ -86,7 +138,12 @@ public partial class Wanderer:MonoBehaviour {
     void Update() {
         scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         origin=new Vector2(Screen.width-1280*scale,Screen.height-720*scale)*.5f;
-        if(choosing || Screen.width<Screen.height)return;
+        if(choosing) {
+            if(inspecting)RenderPreview();
+            return;
+        }
+        if(Screen.width<Screen.height)return;
+        var previousPosition=run.pos;
         bool fight=run.stage==Stage.Fight;
         if(fight) {
             art.Before(run);
@@ -102,11 +159,14 @@ public partial class Wanderer:MonoBehaviour {
             art.After(run,previousSwing);
             if(kills!=p.mastery || run.stage!=Stage.Fight)Save();
         }
+        float distance=fight && run.dash<=0 ? (run.pos-previousPosition).Length() : 0;
+        phase=Mathf.Repeat(phase+distance*3.7f,Mathf.PI*2);
+        motion=Mathf.MoveTowards(motion,distance>.0001f?1:0,Time.deltaTime*12);
         bool village=run.stage==Stage.Village;
-        cam.transform.rotation=Quaternion.Euler(village?12:42,45,0);
-        Vector3 focus=village ? Vector3.up*.98f : World(run.pos)*.58f+Vector3.up*.48f;
+        cam.transform.rotation=Quaternion.Euler(village?7:39,45,0);
+        Vector3 focus=village ? Vector3.up*.98f : World(run.pos)*.73f+Vector3.up*.48f;
         cam.transform.position=focus-cam.transform.forward*32;
-        cam.orthographicSize=(village?1.53f:6.4f)*Mathf.Max(1,1.63f/cam.aspect);
+        cam.orthographicSize=(village?1.43f:4.8f)*Mathf.Max(1,1.63f/cam.aspect);
         art.Draw(run,Mathf.Min(Time.deltaTime,.06f));
         if(last!=run.layout) {
             last=run.layout;
@@ -116,10 +176,10 @@ public partial class Wanderer:MonoBehaviour {
         for(int i=0;i<7;i++)lines[i].enabled=false;
         int used=1;
         if(village) {
-            Show(0,p.silver?1:0,new V(-.45f,.45f),new V(-.74f,-1));
-            if(created) { Show(1,npc+7,new V(.45f,-.45f),new V(-1,-.68f));used++; }
+            Show(0,p.silver?1:0,new V(-.49f,.49f),new V(-.31f,-1));
+            if(created) { Show(1,npc+7,new V(.27f,-.27f),new V(-1,-.68f));used++; }
         } else {
-            Show(0,p.silver?1:0,run.pos,run.face,run.flash>0?-24:run.dash>0?47:run.swing*42);
+            Show(0,p.silver?1:0,run.pos,run.face,run.flash>0?-14:run.dash>0?26:run.swing*32);
             if(run.guard>0 || run.dash>0)Outline(0,run.pos,run.face,1);
             else if(run.reaction>0)Outline(0,run.detonation,V.UnitY,3*(1-run.reaction/.35f));
             lines[0].startColor=lines[0].endColor=run.reaction>0?new Color(1,.45f,.07f):new Color(.48f,.9f,1);
@@ -144,6 +204,33 @@ public partial class Wanderer:MonoBehaviour {
         GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
         GUI.color=Color.white;
     }
+    static readonly Color brass=new Color(.91f,.75f,.47f,.94f);
+    static readonly Color glass=new Color(.025f,.036f,.071f,.79f);
+    static void Fill(float x,float y,float w,float h,Color tint,float radius=0) {
+        GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint,0,radius);
+    }
+    static void Disc(float x,float y,float radius,Color ring) {
+        Fill(x-radius,y-radius,2*radius,2*radius,ring,radius);
+        Fill(x-radius+2,y-radius+2,2*radius-4,2*radius-4,glass,radius-2);
+    }
+    void Status(Run r) {
+        GUI.skin.label.fontSize=19;
+        Fill(22,18,314,82,glass,9);
+        Fill(38,59,282,10,new Color(.24f,.085f,.11f));
+        Fill(38,59,282*Mathf.Clamp01((float)r.hp/r.Max),10,new Color(.82f,.22f,.25f));
+        Fill(38,77,282*Mathf.Clamp01((float)p.xp/r.Need),4,brass);
+        Label(25,15,307,$"Lv.{p.level}    체력 {r.hp}/{r.Max}    경험치 {p.xp}/{r.Need}");
+        Fill(476,18,328,49,glass,8);
+        GUI.contentColor=brass;
+        Label(476,18,328,$"제 {r.floor}층    /    {paths[(int)r.path]} {r.roomIndex}    ·    침식 {r.corruption}%");
+        Fill(966,18,294,48,glass,8);
+        Label(966,18,294,$"{r.coins} G    ·    장비 {r.loot.Count}    ·    {r.combo}연타");
+        GUI.contentColor=Color.white;
+        GUI.skin.label.fontSize=16;
+        Label(22,92,314,$"{types[r.Weapon]}    공격 {r.Power}    방어 {r.Defense}");
+        if(r.Boosted)Label(476,63,328,"심연 보상 +25%");
+        GUI.skin.label.fontSize=23;
+    }
     void OnGUI() {
         if(scale<=0)return;
         GUI.matrix=Matrix4x4.TRS(origin,Quaternion.identity,Vector3.one*scale);
@@ -157,27 +244,28 @@ public partial class Wanderer:MonoBehaviour {
         if(Screen.width<Screen.height) { Label(0,330,1280,"가로 화면으로 돌려 주세요");return; }
         var r=run;
         if(r.stage==Stage.Village) { Hub();return; }
-        Panel(0,0,1280,88);
-        Label(0,0,1280,$"{r.floor}층  ·  {paths[(int)r.path]} {r.roomIndex}      체력 {r.hp}/{r.Max}      Lv.{p.level}   경험치 {p.xp}/{r.Need}      {r.coins} G     장비 {r.loot.Count}     침식 {r.corruption}%");
-        GUI.skin.label.fontSize=18;
-        Label(0,40,1280,$"{types[r.Weapon]}    {r.combo}연타    ·    회피 {r.charges} / {r.b.charges}    ·    공격 {r.Power}    ·    방어 {r.Defense}"+(r.Boosted?"    ·    심연 보상 +25%":""));
-        GUI.skin.label.fontSize=23;
+        Status(r);
         if(r.stage==Stage.Fight) {
             GUI.skin.label.fontSize=18;
             foreach(var m in r.foes) {
                 var pt=cam.WorldToScreenPoint(World(m.pos)+Vector3.up*(m.kind>=3?3.5f:2.1f));
                 GUI.contentColor=m.wind>0?m.CanParry?new Color(1,.48f,.35f):new Color(1,.82f,.2f):Color.white;
-                Label(Mathf.Clamp((pt.x-origin.x)/scale-187,0,906),Mathf.Clamp((Screen.height-pt.y-origin.y)/scale-40,84,655),374,mutations[m.mutation]+names[m.kind]+" "+m.hp+(m.kind==4?" P"+m.Phase:"")+(m.wind>0?"  "+(m.kind==0?"도약":m.kind==2?"사격":attacks[m.pattern]):""));
+                float x=Mathf.Clamp((pt.x-origin.x)/scale,96,1184);
+                float y=Mathf.Clamp((Screen.height-pt.y-origin.y)/scale-48,95,640);
+                Fill(x-48,y+39,96,4,glass);
+                Fill(x-48,y+39,96*Mathf.Clamp01((float)m.hp/m.max),4,new Color(.92f,.37f,.22f));
+                Label(x-187,y,374,mutations[m.mutation]+names[m.kind]+" "+m.hp+(m.kind==4?" P"+m.Phase:"")+(m.wind>0?"  "+(m.kind==0?"도약":m.kind==2?"사격":attacks[m.pattern]):""));
             }
             GUI.contentColor=Color.white;
             GUI.skin.label.fontSize=23;
             if(Input.touchSupported || Application.isMobilePlatform) {
-                GUI.Box(new Rect(70,460,180,180),"");
-                GUI.Box(new Rect(130+Controls.thumb.x,520+Controls.thumb.y,60,60),"+");
+                Disc(160,550,90,new Color(.61f,.69f,.83f,.28f));
+                Disc(160+Controls.thumb.x,550+Controls.thumb.y,30,brass);
                 string[] labels={ "공격","회피 "+r.charges,"패링\n"+r.guardCd.ToString("0.0"),"회전\n"+r.q.ToString("0.0"),"회복\n"+r.e.ToString("0.0")};
                 for(int i=0;i<5;i++) {
                     var a=Controls.Keys[i];float s=i==0?76:62;
-                    GUI.Box(new Rect(a.x-s,a.y-s,s*2,s*2),labels[i]);
+                    Disc(a.x,a.y,s-4,i==0?brass:new Color(.55f,.64f,.76f,.46f));
+                    GUI.Label(new Rect(a.x-s,a.y-s,s*2,s*2),labels[i]);
                 }
             } else Label(0,657,1280,$"Space  회피 x{r.charges}  {r.reload:0.0}      우클릭  패링 {r.guardCd:0.0}      Q  회전 {r.q:0.0}      E  회복 {r.e:0.0}");
             return;

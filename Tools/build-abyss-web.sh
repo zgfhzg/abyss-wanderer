@@ -43,7 +43,7 @@ test -s index.html
 for ext in wasm data loader.js framework.js; do
   find Build -name "*.$ext" -size +0c | grep -q . || { echo "Missing $ext"; exit 1; }
 done
-zip -qr "$tmp/Abyss-Wanderer-v0.3-WebGL.zip" .
-unzip -tq "$tmp/Abyss-Wanderer-v0.3-WebGL.zip"
-echo "ZIP: $tmp/Abyss-Wanderer-v0.3-WebGL.zip"
-open -R "$tmp/Abyss-Wanderer-v0.3-WebGL.zip"
+zip -qr "$tmp/Abyss-Wanderer-v0.5-WebGL.zip" .
+unzip -tq "$tmp/Abyss-Wanderer-v0.5-WebGL.zip"
+echo "ZIP: $tmp/Abyss-Wanderer-v0.5-WebGL.zip"
+open -R "$tmp/Abyss-Wanderer-v0.5-WebGL.zip"

@@ -129,9 +129,6 @@ def body(id):
    stroke(mantle,pts,.019)
   oval(gold,-.174,1.494,.106,.045,.045,.02)
   oval(purple,-.174,1.494,.129,.022,.022,.01)
-  if id in (0,1):
-   stroke(gold,[(-.174,1.56,.14),(-.136,1.494,.14),(-.174,1.432,.14),(-.212,1.494,.14),(-.174,1.56,.14)],.007)
-   stroke(hide,[(-.19,1.464,.14),(-.09,1.395,.177),(.07,1.245,.171),(.178,1.063,.127)],.028)
  loft(mantle,[(.584,-.045,.17,.078,.025),(.967,0,.155,.117,.027)])
  for s in [-1,1]:
   stroke(gold,[(s*.102,.907,.183),(s*.036-.039,.641,.193),(-.045,.609,.196)],.005)
@@ -168,28 +165,35 @@ def body(id):
   band(gold,.156,.079,.092,.014,ankle,z-.073)
  head(id)
 def arms(id,s):
+ player=id in (0,1)
  x=(.254 if id in (1,8) else .29)*s
  skel=id==4
  plate=bone if skel else belt if id==3 else steel
- rod(bone if skel else cloth,(x,1.426,0),(s*.352,1.112,.03),.044 if skel else .09,.059)
- if not skel:
-  for j in range(2):
-   w=(.172 if id==6 else .113 if id in (1,8) else .135)-.024*j
-   y=1.396-.118*j
-   loft(plate,[(y,x,0,w,.166),(y+.09,x*.95,0,w*.91,.145),(y+.163,x*.91,0,.047,.061)])
-   band(gold,y,w+.002,.168,.016,x)
-  oval(gold,x,1.451,.154,.023,.023,.012)
-  for u in [-.072,.072]:
-   oval(gold,x+u,1.426,.139,.009,.009,.009)
-  if id!=7:rod(belt,(s*.343,1.157,.025),(s*.34,1.19,.022),.078)
-  if id==7 and s==1:
-   oval(gold,.35,1.117,.02,.094,.083,.09)
-   rod(dark,(.351,1.105,.036),(.421,.904,.184),.088,.059)
+ if not player:
+  rod(bone if skel else cloth,(x,1.426,0),(s*.352,1.112,.03),.044 if skel else .09,.059)
+  if not skel:
+   for j in range(2):
+    w=(.172 if id==6 else .113 if id in (1,8) else .135)-.024*j
+    y=1.396-.118*j
+    loft(plate,[(y,x,0,w,.166),(y+.09,x*.95,0,w*.91,.145),(y+.163,x*.91,0,.047,.061)])
+    band(gold,y,w+.002,.168,.016,x)
+   oval(gold,x,1.451,.154,.023,.023,.012)
+   for u in [-.072,.072]:
+    oval(gold,x+u,1.426,.139,.009,.009,.009)
+   if id!=7:rod(belt,(s*.343,1.157,.025),(s*.34,1.19,.022),.078)
+   if id==7 and s==1:
+    oval(gold,.35,1.117,.02,.094,.083,.09)
+    rod(dark,(.351,1.105,.036),(.421,.904,.184),.088,.059)
  hand=(s*.423,.899,.189)
  marked=(s==1 and id in (0,1)) or (s==-1 and id==8)
  rod(iron if marked else dark if id==7 else plate,(s*.352,1.132,.03),hand,.074,.046)
  rod(gold,(s*.406,.937,.16),(s*.396,.964,.141),.061)
  oval(dark if marked else hide,*hand,.059,.081,.064)
+ if player:
+  for j in range(4):
+   y=.858+.021*j
+   rod(dark,(s*.463,y,.191),(s*.41,y,.245),.014,.012,6)
+  rod(hide,(s*.393,.938,.211),(s*.383,.898,.239),.019,.015)
  if marked:
   # Glowing diamond-shaped seal on the sword arm, projected onto its bracer.
   def rune(u,t):
@@ -215,7 +219,7 @@ def arms(id,s):
   pts=[(.42,.9+.65*sin(i*.157),.1+.26*cos(i*.157)) for i in range(-10,11)]
   stroke(belt,pts,.025);rod(bone,pts[0],pts[-1],.004)
  else:
-  if id in (0,1):group('Weapon',hand)
+  if player:group('Weapon',hand)
   p=V(hand);axis=V([.27,-.64,.72]);side=V([.95,.29,-.099])
   rod(hide,p-axis*.192,p+axis*.164,.029)
   oval(gold,*(p-axis*.188),.04,.04,.04)
@@ -231,8 +235,151 @@ def arms(id,s):
    for i,d in enumerate([side,np.cross(axis,side)*.32,-side,-np.cross(axis,side)*.32]):
     vertex(h+axis*l+d*w,edge if i%2==0 else iron)
    if j:join(k-4,k,4)
+# The two player rigs share pivots, grip and proportions. Sculpted locks follow
+# a tapered spline instead of radial spikes. Keep the cloth in the body draw.
+def lock(c,a,b,d,r):
+ a,b,d=map(V,(a,b,d))
+ start=len(verts)
+ for i in range(7):
+  t=i/6
+  p=a*(1-t)**2+2*t*(1-t)*b+t*t*d
+  axis=(1-t)*(b-a)+t*(d-b)
+  axis/=np.linalg.norm(axis)
+  u=np.cross(axis,[1,0,0]);u/=np.linalg.norm(u)
+  v=np.cross(u,axis)
+  for j in range(6):
+   angle=j*tau/6
+   vertex(p+r*(.06+.94*sin(.31+2.83*t)**.72)*(cos(angle)*u+.83*sin(angle)*v),c)
+  if i:join(start+6*(i-1),start+6*i,6)
+
+def portrait(f):
+ face='dea68d' if f else 'bf856b'
+ brow='675050' if f else '362021'
+ colors=['8c92a5','acaebe','d3d3db','bdbecd'] if f else ['261b19','39221b','603b2a','492f24']
+ w=.104 if f else .112
+ loft(face,[(1.582,0,.084,.032,.038),(1.606,0,.054,.062 if f else .078,.082),
+    (1.645,0,.03,w*.88,.108),(1.682,0,.022,w,.122),(1.71,0,.016,w,.121),
+    (1.746,0,.01,w*1.02,.131),(1.802,0,0,w*.98,.125),(1.855,0,0,.071,.08)],24)
+ for s in (-1,1):
+  oval(face,s*w,1.68,.009,.018,.035,.016)
+  if f:rod(gold,(s*w,1.655,.02),(s*w,1.624,.022),.006,.001)
+  # Canthi, iris, lid and brow follow the front plane of each cheek.
+  rod('ecd7c4',(s*.021,1.703,.136),(s*.064,1.708,.117),.006,.004)
+  oval('28303b',s*.042,1.706,.132,.007,.007,.004,8)
+  stroke(ink,[(s*.019,1.705,.136),(s*.044,1.713,.132),(s*.071,1.711,.113)],.0027)
+  stroke(brow,[(s*.018,1.723,.14),(s*.052,1.734,.127),(s*.083,1.731,.099)],.005 if f else .007)
+  rod('92524b' if f else '80473c',(0,1.63,.14),(s*.029,1.631,.132),.0038,.001)
+ loft(face,[(1.658,0,.141,.013,.007),(1.667,0,.149,.016,.014),(1.72,0,.13,.009,.009)],10)
+ oval(colors[0],0,1.789,-.022,w+.019,.095,.154,18)
+ oval(colors[0],0,1.719,-.072,w+.01,.12,.088,16)
+ for j in range(24):
+  a=tau*j/24;x=cos(a);z=sin(a)
+  end=(.119*x-.031*max(0,z),1.677+(.134 if f else .103)*z+.013*sin(j*4),.139*z-.012)
+  lock(colors[j%4],(.047*x,1.854,.047*z-.043),
+       (.162*x-.022,1.856+.024*sin(j),(.154 if f else .172)*z-.01),end,.029 if f else .036)
+ for s in (-1,1):
+  for i in range(5):
+   u=i/4
+   lock(colors[(i+1)%4],(-.034,1.82+.05*u,.086-.065*u),
+        (s*.155,1.834+.098*u,.19-.055*u),
+        (s*(.111+.01*u),1.557+.1*u if f else 1.741+.032*u,.073-.09*u),.018 if f else .029)
+ if f:
+  rod(gold,(0,1.824,-.125),(-.025,1.849,-.18),.049,.044)
+  for j in range(13):
+   a=tau*j/13
+   lock(colors[j%4],(-.02,1.841,-.155),(-.235+.14*cos(a),2.048+.07*sin(a),-.35+.12*sin(a)),
+        (-.32+.105*cos(a)+.053*sin(3*a),1.196+.152*sin(a),-.382+.068*sin(a)),.044)
+ else:
+  for j in range(6):
+   lock(colors[j%4],(.057,1.828,.095),(-.12+.019*j,1.899,.209),(-.096+j*.018,1.727+j*.016,.135),.021)
+
+def hero(f):
+ w=.203 if f else .237
+ waist=.142 if f else .169
+ # Pleated cloak, asymmetric hem, double selvedge and shadowed lining.
+ for j in range(16):
+  k=len(verts);t=j/15
+  for i in range(33):
+   u=i/16-1
+   x=u*(.244+.19*t)-.196*t*t
+   y=1.518-t*(1.252-.183*u*u)+(.033*sin(i*4)+.087*u)*t**7
+   z=-.111-.228*t-.19*t*t+(.027+.036*t)*sin(15*u+1.7*t)+.07*u*u
+   vertex((x,y,z),gold if i in (0,32) or j==15 else '101a31' if i%7 in (4,5) else '1e3154')
+   verts[-1]=(*verts[-1][:6],32)
+  if j:join(k-33,k,33,False)
+ rod(skin,(0,1.46,0),(0,1.682,0),.073,.066)
+ loft(cloth,[(.812,0,0,.198,.132),(1.08,0,0,waist,.114),(1.46,0,0,w,.135),(1.522,0,0,.126,.081)])
+ # Cuirass with a raised keel and graduated lames.
+ for i in range(3):
+  y=1.012+i*.079;r=waist+.023-.012*sin(i*1.7)
+  loft(iron,[(y,0,0,r,.143),(y+.03,0,0,r,.14),(y+.108,0,0,r-.016,.118)],18)
+  band(gold,y,r+.002,.144,.006)
+ loft(steel,[(1.201,0,0,waist,.134),(1.27,0,.01,w-.028,.149),
+       (1.362,0,.012,w,.175),(1.415,0,0,w+.004,.17),(1.495,0,0,w-.033,.115),(1.526,0,0,.137,.1)],24)
+ for s in [-1,1]:
+  for j,c in enumerate([gold,dark,edge]):
+   a=.014*j
+   stroke(c,[(0,1.199+a,.138),(.098*s,1.268+a,.148),(.17*s,1.375+a,.134),(w*s,1.456,.084)],.004)
+  stroke(edge,[(0,1.202,.14),(s*.011,1.36,.189),(0,1.468,.143)],.006)
+  for i in range(3):
+   y=.71+i*.086;x=s*(.178-.012*i)
+   loft(iron,[(y,x,0,.091,.148),(y+.092,x*.94,0,.086,.137),(y+.129,x*.89,0,.068,.109)])
+   band(gold,y,.092,.15,.007,x)
+ loft(blue,[(.534,-.052,.17,.047,.019),(.692,-.017,.167,.089,.023),(.999,0,.132,.115,.027)])
+ for s in [-1,1]:
+  stroke(gold,[(s*.098,.945,.168),(s*.052-.028,.659,.195),(-.05,.571,.188)],.004)
+  stroke(gold,[(0,.861,.186),(.044*s,.779,.192),(-.023,.677,.193)],.004)
+ band('35221f',.944,.211,.17,.09)
+ band(belt,1.018,.213,.173,.012)
+ for y in [.955,1.017]:rod(gold,(-.055,y,.175),(.055,y,.175),.007)
+ for s in [-1,1]:rod(gold,(s*.055,.955,.175),(s*.055,1.017,.175),.007)
+ for j in range(3):
+  pts=[(-.177,1.473,.121),(-.083,1.381,.185),(.052,1.233,.159),(.156,1.026,.126)]
+  stroke([hide,gold,belt][j],[(x+[0,-.018,.017][j],y,z+[0,.014,.014][j]) for x,y,z in pts],[.025,.003,.005][j])
+ for i in range(3):
+  y=1.471+i*.037
+  oval(blue,0,y,0,.201-.024*i,.052,.161,16)
+  stroke('243859',[(.202*u,y+.058*abs(u),.169-.078*u*u) for u in [-1,-.5,0,.5,1]],.021)
+ oval(gold,-.172,1.481,.145,.039,.041,.017)
+ oval(purple,-.172,1.481,.162,.017,.019,.009)
+ for s in [-1,1]:stroke(gold,[(-.172,1.546,.156),(-.172+s*.041,1.479,.16),(-.172,1.414,.171)],.005)
+ portrait(f)
+ for s in (1,-1):
+  x=s*(.241 if f else .271)
+  group('Blade' if s==1 else 'Brand',(x,1.43,0))
+  rod(cloth,(x,1.43,0),(s*.352,1.112,.03),.083,.062)
+  for j in range(3):
+   y=1.394-j*.064;cx=x+.024*j*s;r=(.13 if not f else .114)-.012*j;d=.171-.017*j
+   loft(steel if not j else iron,[(y,cx,0,r,d),(y+.034,cx,0,r*.98,d*.97),
+      (y+.09,cx*.96,0,r*.74,d*.78),(y+.129,cx*.93,0,r*.34,d*.44),(y+.134,cx*.92,0,.015,.02)],16)
+   band(gold,y,r+.002,d+.002,.009,cx)
+   band(dark,y+.011,r,d,.006,cx)
+  for u in [-.063,0,.063]:oval(gold,x+u,1.426,.164-u*u*6,.009,.01,.007,7)
+  stroke(gold,[(x,1.503,.105),(x+.031,1.455,.149),(x,1.418,.169),(x-.031,1.455,.149),(x,1.503,.105)],.004)
+  rod(belt,(s*.338,1.151,.024),(s*.333,1.186,.022),.077)
+  arms(f,s)
+ for s,side in [(1,'R'),(-1,'L')]:
+  h=s*.109;k=s*(.145 if f else .17);a=k+s*.035;z=.06*s
+  group('Thigh'+side,(h,.892,0))
+  rod(cloth,(h,.908,0),(k,.519,z),.106,.077)
+  rod(hide,(k,.611,z*.75),(k,.654,z*.66),.092)
+  group('Shin'+side,(k,.51,z))
+  loft(dark,[(.09,a,z-.06,.069,.085),(.209,a,z-.05,.061,.07),(.363,k,z-.036,.082,.088),(.51,k,z,.073,.072)])
+  oval(iron,k,.502,z,.084,.09,.093)
+  loft(steel,[(.397,k,z+.087,.009,.012),(.506,k,z+.067,.081,.065),(.598,k,z+.059,.036,.038)],8)
+  rod(gold,(a,.153,z+.036),(k,.444,z+.111),.005)
+  for y in (.194,.356):
+   u=(y-.194)/.162
+   band(hide,y,.069+.017*u,.081+.013*u,.021,a+(k-a)*u,z-.055+.019*u)
+  loft(hide,[(.013,a,z-.002,.081,.15),(.074,a,z,.08,.151),(.121,a,z-.044,.068,.104),(.169,a,z-.057,.065,.078)])
+  band(ink,.006,.082,.151,.024,a,z)
+  loft(iron,[(.032,a,z+.079,.082,.081),(.068,a,z+.078,.079,.08),(.096,a,z+.067,.06,.055)])
+
 def save(name,scale):
- with open(out/(name+'.meshbin'),'wb') as f:
+ # The two anatomy bases are inputs for Blender. Never overwrite its exports.
+ dest=out.parent/'Builds/Base' if name in ('Ash','Frost') else out
+ dest.mkdir(exist_ok=True,parents=True)
+ with open(dest/(name+'.meshbin'),'wb') as f:
   f.write(struct.pack('<I',len(parts)))
   for label,pivot,v,t in parts:
    assert len(v)<65535
@@ -243,7 +390,17 @@ def save(name,scale):
 random.seed(142)
 for id,name in enumerate('Ash Frost Slime Goblin Archer Warden Keeper Valkan Elia Kyle'.split()):
  parts=[];group('Body')
- if id==2:
+ if id<2:
+  hero(id)
+  # Mark steel plates separately from trim, blades and environment metal.
+  for part,_,points,_ in parts:
+   if part not in ('Body','Blade','Brand'):continue
+   for j,v in enumerate(points):
+    if bytes(v[3:6]).hex() in (steel,iron) and v[1]>1.18:
+     points[j]=(*v[:6],160)
+  # Preserve the v0.3 deterministic environment seed.
+  for _ in range(42):random.random()
+ elif id==2:
   oval('367677',0,.38,0,.552,.417,.54,16)
   for s in [-1,1]:oval('68daff',s*.154,.441,.49,.062,.044,.028)
  else:
@@ -267,10 +424,30 @@ def slab(x,y,z,w,h,d,c):
   for dx,dz in ring(inset):vertex((x+dx,level,z+dz),c)
   if level>y-h:join(k-8,k,8)
  for i in range(1,7):faces.append((k,k+i+1,k+i))
-for row in range(18):
- for col in range(19):
-  x=(col-9)*.98+(.245 if row%2 else -.245)
-  slab(x,random.uniform(-.016,0),(row-8.5)*.79,.976,.36,.787,random.choice(stone))
+# A continuous relief-mapped stone surface. Grid vertices receive local light.
+for j in range(29):
+ k=len(verts)
+ for i in range(37):
+  vertex(((i-18)*.5,-.014,(14-j)*.5),'ffffff')
+  verts[-1]=(*verts[-1][:6],64)
+ if j:
+  for i in range(36):
+   u=k+i
+   faces.extend([(u-37,u-36,u),(u,u-36,u+1)])
+# Cutaway foundation, chipped perimeter and broken stones.
+for j in range(2):
+ k=len(verts)
+ for i in range(-9+j*2,9-j*2):
+  z=-6.98-j*2
+  slab(i+.5,.048,z,.997,.86,.37,random.choice(stone))
+  slab(i+.5,-.52,z,.994,.22,.56,iron)
+  for h in range(3):
+   x=i+random.random()
+   r=random.uniform(.025,.117)
+   rod(random.choice(stone),(x,-.032,z+.19+h*.081),(x+r*.3,r*.5,z+.21+h*.081),r,r*.57,5)
+ if j:
+  for u in range(k,len(verts)):
+   x,y,z,*cs=verts[u];verts[u]=(z,y,-x,*cs)
 def wall(length,z):
  for i in range(-length,length+1,4):
   for j in range(6):
@@ -281,17 +458,44 @@ def wall(length,z):
   slab(i,.48,zz,.64,.11,.64,iron)
   band(gold,.79,.312,.312,.045,i,zz)
   loft(dark,[(.49,i,zz,.135,.135),(.8,i,zz,.316,.316)])
-  for j in range(5):
-   a=tau*j/5
-   rod('68daff' if i%8 else 'ffc15a',(i+.11*sin(a),.81,zz+.11*cos(a)),(i+.16*sin(a),random.uniform(1.1,1.55),zz+.16*cos(a)),.108,.003,5)
+  fire='68daff' if i%8 else 'ffc15a'
+  for j in range(6):
+   a=tau*j/6
+   x=i+.125*sin(a);w=zz+.125*cos(a);h=random.uniform(1.14,1.52)
+   loft(fire,[(.81,x,w,.098,.098),(.93,x+.026,w,.091,.096),(1.04,x-.021,w,.048,.054),(h,x+.079,w,.001,.001)],5)
+   rod(gold,(i+.288*sin(a),.78,zz+.288*cos(a)),(i+.241*sin(a),.98,zz+.241*cos(a)),.027,.005,5)
+   for u in range(2):
+    p=(x+random.uniform(-.075,.075),h+random.uniform(.061,.46),w)
+    rod(fire,p,(p[0]+.01,p[1]+.045,w),.014,.002,4)
   if i==length:break
   for b in range(11):
    x=i+.42+b*.316
    rod(dark,(x,0,z),(x,2.18+1.39*sin(b*pi/10),z),.033)
   for h in [.45,1.92]:rod(iron,(i,h,z),(i+4,h,z),.052)
-  for b in range(16):
-   a=pi*(b+.045)/16;end=pi*(b+.955)/16
-   rod(random.choice(stone),(i+2+2*cos(a),2.14+1.59*sin(a),z),(i+2+2*cos(end),2.14+1.59*sin(end),z),.28,n=8)
+  # Recessed frame, masonry voussoirs and a hanging pennant.
+  slab(i+2,4.66,z+.71,4.09,4.8,.32,'111325')
+  for b in range(15):
+   k=len(verts)
+   for depth in (-.29,.24):
+    for radius,h in [(1.595,1.45),(1.986,1.88)]:
+     for q in (.012,.988):
+      angle=pi*(b+q)/15
+      vertex((i+2+radius*cos(angle),2.14+h*sin(angle),z+depth),stone[b%5])
+   for A,B,C,D in [(0,1,3,2),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3),(4,6,7,5)]:
+    faces.extend([(k+A,k+B,k+C),(k+A,k+C,k+D)])
+  for base in (.31,3.69):
+   for y in (.14,1.96,2.07):band(gold,y,.12,.12,.054,i+base,z-.23)
+   rod(iron,(i+base,0,z-.23),(i+base,2.09,z-.23),.091)
+  slab(i+2,4.18,z,4.01,.24,.87,iron)
+  # Folds follow the emblem UV, with a split hem.
+  for j in range(9):
+   k=len(verts)
+   for t in range(11):
+    u=t/10
+    vertex((i+2+(u-.5)*.93,1.74+j*.28+.41*abs(u-.5)*(1-j/8),z-.36+.058*sin(14*u)),'ffffff')
+    verts[-1]=(*verts[-1][:6],80)
+   if j:join(k-11,k,11,False)
+  rod(gold,(i+1.37,4,z-.42),(i+2.63,4,z-.42),.041)
 wall(8,7)
 k=len(verts)
 wall(6,9)
@@ -302,7 +506,13 @@ for i in range(15):
  for j in range(5):
   dx,dz=random.uniform(-.24,.24),random.uniform(-.23,.23)
   rod(purple if j==1 else '604694',(x+dx,-.12,z+dz),(x+dx*2,random.uniform(.19,.89),z+dz*2),.115,.004,5)
-for r,c in [(2.8,gold),(2.91,iron),(3.1,iron)]:
+# Inlaid compass, a weathered eight-point seal.
+for j in range(16):
+ a=j*pi/8
+ def radial(r,d=0):return (r*cos(a+d),.006,r*sin(a+d))
+ for side in (-1,1):
+  stroke('957345',[radial(2.52 if j%2 else 1.94),radial(2.81,.073*side),radial(3.16)],.014,4)
+for r,c in [(2.8,'a38758'),(2.91,'7f745b'),(3.1,'715a49')]:
  for i in range(64):
   a,b=tau*i/64,tau*(i+1)/64
   rod(c,(r*cos(a),.001,r*sin(a)),(r*cos(b),.001,r*sin(b)),.013,n=4)

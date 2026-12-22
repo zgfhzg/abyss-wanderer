@@ -20,7 +20,10 @@ Shader "Abyss/Trace" {
     #ifndef UNITY_COLORSPACE_GAMMA
     col=SRGBToLinear(col);
     #endif
-    return half4(col,i.color.a*f*f);
+    // Only the near-black contact strips use radial falloff.
+    half2 d=i.uv*2-1;
+    half alpha=lerp(f*f,1-smoothstep(.02,1.,dot(d,d)),1-step(.04,i.color.r));
+    return half4(col,i.color.a*alpha);
  }
  ENDHLSL
  }
